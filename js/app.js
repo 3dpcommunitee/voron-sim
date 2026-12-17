@@ -6,11 +6,15 @@ import { makeTestCube, LESSONS } from './sample-gcode.js';
 import { Viewer } from './viewer.js';
 import { COMMANDS, resolveAlias, macroLabel } from './commands.js';
 import { initPrepare } from './prepare.js';
+import { initPreview } from './preview.js';
+import { lineFeatures, segmentFeatures } from './features.js';
 
 const $ = (id) => document.getElementById(id);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
 const STORE_KEY = 'voronsim.printer.cfg';
 let prep = null;
+let preview = null;
+let lastSettings = null;
 let bedSize = [350, 350, 310];
 const SPEED_KEY = 'voronsim.speed';
 const MAX_FILE = 200 * 1024 * 1024;
@@ -30,6 +34,7 @@ function showPage(name) {
   $('sidebar').classList.remove('open');
   if (name === 'dashboard' && viewer) viewer.resize();
   if (name === 'prepare' && prep) prep.show();
+  if (name === 'preview' && preview) preview.show();
   if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
 }
 window.addEventListener('hashchange', () => showPage(location.hash.slice(1)));
@@ -106,6 +111,13 @@ function runCheck() {
   return lastCheck;
 }
 
+// printer settings from the current printer.cfg, or null when it has errors
+function runCheckQuiet() {
+  const c = checkConfig(text.value);
+  if (c.problems.some((p) => p.severity === 'error')) return null;
+  return printerSettings(c.sections);
+}
+
 let checkTimer = 0;
 text.addEventListener('input', () => { clearTimeout(checkTimer); checkTimer = setTimeout(runCheck, 250); renderGutter(lastCheck ? lastCheck.problems : []); });
 text.addEventListener('scroll', () => { gutter.scrollTop = text.scrollTop; });
@@ -147,10 +159,12 @@ function startPrinter(check) {
     return;
   }
   const s = printerSettings(check.sections);
+  lastSettings = s;
   printer = new VirtualPrinter(s, { log: logLine });
   if (viewer) viewer.configure(s);
   bedSize = [s.max[0], s.max[1], s.max[2]];
   if (prep && prep.plate.size.join() !== bedSize.join()) prep.setBedSize(bedSize);
+  if (preview) preview.configure(s);
   buildMacros();
   buildTemps();
   logLine('// Klipper state: Ready (simulator). Start with "Home all".', 'ok');
@@ -383,7 +397,8 @@ function syncView() {
   const t = viewer.time, playing = viewer.playing;
   if (!printer) { viewer.setPath([], []); return; }
   viewer.pause();
-  viewer.setPath(printer.segments, printer.segInfo, { width: printer.s.nozzle * 1.125 });
+  const features = printJob && printJob.lineFeats ? segmentFeatures(printer.segInfo, printJob.lineFeats) : null;
+  viewer.setPath(printer.segments, printer.segInfo, { width: printer.s.nozzle * 1.125, features });
   viewer.totalTime = Math.max(viewer.totalTime, printer.time);
   viewer.showTime(Math.min(t, viewer.totalTime));
   if (playing) viewer.play(false);
@@ -819,7 +834,7 @@ async function printFile(file) {
   } else if (error) {
     showGcError('Internal simulator error: ' + error.message); console.error(error);
   }
-  printJob = { name: file.name, start: 0, end: p.time, layers: [...layers].sort((a, b) => a - b) };
+  printJob = { name: file.name, start: 0, end: p.time, layers: [...layers].sort((a, b) => a - b), lineFeats: lineFeatures(lines) };
   logLine(`// Printing ${file.name}. Use "Playback speed" on the Dashboard to go faster.`, 'info');
   syncView();
   showPage('dashboard');
@@ -839,7 +854,21 @@ try {
 setSpeedUI();
 text.value = loadStoredConfig();
 startPrinter(runCheck());
-try { prep = initPrepare({ size: bedSize, log: logLine, onSliced: (name, gcode) => addFile(name, gcode), openFiles: () => showPage('files') }); } catch (e) { console.error('Prepare page failed', e); }
+try {
+  preview = initPreview({
+    makePrinter: () => { const c = runCheckQuiet(); return c ? new VirtualPrinter(c, { log: () => {} }) : null; },
+    onPrint: (job) => printFile(job.file || addFile(job.name, job.gcode)),
+    fmtTime,
+  });
+  if (lastSettings) preview.configure(lastSettings);
+} catch (e) { console.error('Preview page failed', e); }
+try {
+  prep = initPrepare({
+    size: bedSize, log: logLine,
+    onSliced: (name, gcode) => { const f = addFile(name, gcode); showPage('preview'); preview?.load(name, gcode, f); },
+    openFiles: () => showPage('files'),
+  });
+} catch (e) { console.error('Prepare page failed', e); }
 renderFiles();
 loadStoredFiles();
 loadSamples();

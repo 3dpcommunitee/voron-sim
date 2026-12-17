@@ -163,7 +163,7 @@
               <label class="mini"><input type="checkbox" id="v-model" checked> Printer</label>
               <label class="mini"><input type="checkbox" id="v-travel" checked> Travel</label>
               <select id="v-color" class="mini" aria-label="Line color">
-                <option value="layer">Color: height</option><option value="speed">Color: speed</option><option value="filament">Color: filament</option>
+                <option value="layer">Color: height</option><option value="type">Color: line type</option><option value="speed">Color: speed</option><option value="filament">Color: filament</option>
               </select>
               <button class="btn small" id="v-reset">Reset view</button>
               <button class="btn small" id="v-focus">Zoom to print</button>
@@ -216,7 +216,7 @@
     <section class="page" id="page-prepare">
       <nav class="orca-tabs">
         <a href="#prepare" class="on">Prepare</a>
-        <a href="#preview" class="soon" title="Comes in a later update">Preview</a>
+        <a href="#preview">Preview</a>
         <a href="#dashboard">Device</a>
       </nav>
       <div class="prep-grid">
@@ -273,6 +273,52 @@
               <button class="btn small primary" id="slice-files">Open in G-code Files</button>
               <button class="btn small" id="slice-dl">Download G-code</button>
             </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PREVIEW (sliced result) ================= -->
+    <section class="page" id="page-preview">
+      <nav class="orca-tabs">
+        <a href="#prepare">Prepare</a>
+        <a href="#preview" class="on">Preview</a>
+        <a href="#dashboard">Device</a>
+      </nav>
+      <div class="prep-grid">
+        <div class="prep-side">
+          <div class="card">
+            <div class="card-head"><svg><use href="#i-info"/></svg><span id="pv-name">Nothing sliced yet</span></div>
+            <div class="card-body">
+              <p class="muted" id="pv-empty">Go to Prepare, add a model and push "Slice plate". The result shows here.</p>
+              <div class="pbar slim" id="pv-pbar" hidden><div id="pv-bar"></div></div>
+              <dl class="stats" id="pv-stats"></dl>
+              <div class="gc-error" id="pv-error" hidden></div>
+              <div class="tf-buttons">
+                <button class="btn primary" id="pv-print" disabled><svg><use href="#i-play"/></svg>Print</button>
+                <button class="btn small" id="pv-export" disabled>Export G-code</button>
+              </div>
+              <p class="muted">"Print" sends the G-code to the Device tab (the simulated Voron) and starts it, like Orca sends a job to a printer.</p>
+            </div>
+          </div>
+          <div class="card gap-top">
+            <div class="card-head"><svg><use href="#i-tune"/></svg>Line types<span class="spacer"></span><span class="muted">time · share</span></div>
+            <div class="card-body"><table class="legend" id="pv-legend"></table></div>
+          </div>
+        </div>
+        <div class="card prep-view">
+          <div class="card-head"><svg><use href="#i-cube"/></svg>Preview<span class="spacer"></span>
+            <label class="mini"><input type="checkbox" id="pv-travel"> Travel</label>
+            <select id="pv-color" class="mini" aria-label="Line color">
+              <option value="type">Color: line type</option><option value="layer">Color: height</option><option value="speed">Color: speed</option>
+            </select>
+            <button class="btn small" id="pv-focus">Zoom to print</button>
+          </div>
+          <div class="canvas plate-canvas" id="preview-view"></div>
+          <div class="timeline">
+            <span class="muted">Layer</span>
+            <input type="range" id="pv-layer" min="0" max="0" value="0" step="1">
+            <span class="mono" id="pv-layer-label">-</span>
           </div>
         </div>
       </div>

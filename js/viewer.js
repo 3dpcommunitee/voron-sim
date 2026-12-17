@@ -1,6 +1,9 @@
 // 3D view: printer model, printed lines (as solid 3D lines with light and shade), and playback.
 import * as THREE from '../vendor/three.bundle.min.js';
 import { PrinterModel } from './printer-model.js';
+import { FEATURES } from './features.js';
+
+const FEATURE_COLORS = FEATURES.map((f) => new THREE.Color(f.color));
 
 const OTHER_COLORS = {
   travel: new THREE.Color(0x8a94a6),
@@ -152,6 +155,10 @@ export class Viewer {
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), scl = new THREE.Vector3();
     const dir = new THREE.Vector3(), xAxis = new THREE.Vector3(1, 0, 0);
     const col = new THREE.Color();
+    const feats = opts.features || null;
+    const hidden = opts.hidden || null;
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    this.layers = [];
     let ie = 0, io = 0, lastZ = 0, layerH = 0.2;
     for (let i = 0; i < n; i++) {
       this.extrudeAt[i] = ie; this.otherAt[i] = io;
@@ -160,9 +167,15 @@ export class Viewer {
         const z = segments[b + 5];
         if (Math.abs(z - lastZ) > 1e-4) { // new layer
           if (z > lastZ) layerH = Math.min(0.6, Math.max(0.06, z - lastZ));
+          if (z > lastZ || !this.layers.length) this.layers.push({ z, tEnd: 0, first: i });
+          else this.layers[this.layers.length - 1].z = z;
           lastZ = z;
         }
-        if (this.colorMode === 'speed') {
+        if (this.layers.length) this.layers[this.layers.length - 1].tEnd = this.tEnd[i];
+        const fc = feats ? feats[i] : -1;
+        if (this.colorMode === 'type' && feats) {
+          col.copy(FEATURE_COLORS[fc] || FEATURE_COLORS[0]);
+        } else if (this.colorMode === 'speed') {
           const f = Math.min(1, (info[i].speed || 0) / vMax);
           col.setHSL(0.66 - 0.66 * f, 0.85, 0.5);
         } else if (this.colorMode === 'filament') {
@@ -179,10 +192,10 @@ export class Viewer {
           pos.set((segments[b] + segments[b + 3]) / 2, (segments[b + 1] + segments[b + 4]) / 2, (segments[b + 2] + segments[b + 5]) / 2);
           scl.set(len + width * 0.8, width, Math.min(layerH, z > 0 ? z : layerH));
           m4.compose(pos, q, scl);
-          mesh.setMatrixAt(ie, m4);
+          mesh.setMatrixAt(ie, hidden && hidden.has(fc) ? zero : m4);
           mesh.setColorAt(ie, col);
         } else {
-          for (let k = 0; k < 6; k++) ep[ie * 6 + k] = segments[b + k];
+          for (let k = 0; k < 6; k++) ep[ie * 6 + k] = hidden && hidden.has(fc) ? 0 : segments[b + k];
           for (let k = 0; k < 2; k++) { ec[ie * 6 + k * 3] = col.r; ec[ie * 6 + k * 3 + 1] = col.g; ec[ie * 6 + k * 3 + 2] = col.b; }
         }
         ie++;

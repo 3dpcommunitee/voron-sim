@@ -6,6 +6,7 @@ import { VirtualPrinter } from '../js/printer.js';
 import { makeTestCube, LESSONS } from '../js/sample-gcode.js';
 import { compileTemplate, renderTemplate } from '../js/template.js';
 import { slice, _internal as SL } from '../js/slicer/slicer.js';
+import { featureOfName, lineFeatures } from '../js/features.js';
 import { parseSTL, parseOBJ, writeSTL, rotationMatrix, transformTris, centerTris } from '../js/mesh-io.js';
 
 let pass = 0, fail = 0;
@@ -131,6 +132,17 @@ test('slicer: G-code from the slicer runs in the virtual printer without errors'
 });
 test('slicer: object outside the bed is refused', () => {
   assert.throws(() => slice(boxTris(340, 10, 360, 30, 5), {}), /outside the build volume/);
+});
+
+test('line types from Orca, Prusa and Cura comments', () => {
+  assert.equal(featureOfName('Outer wall'), 1);
+  assert.equal(featureOfName('External perimeter'), 1);
+  assert.equal(featureOfName('Perimeter'), 2);
+  assert.equal(featureOfName('Solid infill'), 5);
+  assert.equal(featureOfName('WALL-OUTER'), 1);
+  assert.equal(featureOfName('Support material interface'), 12);
+  const f = lineFeatures([';TYPE:Inner wall', 'G1 X1 E1', ';TYPE:Top surface', 'G1 X2 E1']);
+  assert.deepEqual([f[2], f[4]], [2, 6]);
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);
