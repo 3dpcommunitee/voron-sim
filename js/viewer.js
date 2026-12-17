@@ -33,7 +33,7 @@ export class Viewer {
     this.showTravel = true;
     this.colorMode = 'layer';
     this.size = [350, 350, 310];
-    this.model = new PrinterModel(this.size);
+    this.model = new PrinterModel(this.size, () => this.render());
     this.scene.add(this.model.root);
     this.buildGrid();
     this.n = 0;
@@ -66,7 +66,7 @@ export class Viewer {
     if (size.join() !== this.size.join()) {
       this.size = size;
       this.scene.remove(this.model.root);
-      this.model = new PrinterModel(size);
+      this.model = new PrinterModel(size, () => this.render());
       this.scene.add(this.model.root);
       this.buildGrid();
     }

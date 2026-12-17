@@ -8,7 +8,7 @@ No install, no account, no server. Your files stay on your computer.
 ## What it does
 
 - **Dashboard** in the style of Klipper web interfaces (Mainsail-like): status, toolhead (Home all, Home X/Y/Z, QGL, jog arrows, extrude), temperatures with presets and a chart, macros as buttons, fan/speed/flow sliders, emergency stop.
-- **3D printer model**: frame, fixed bed, flying gantry, X/Y/Z endstops (light green when hit), purge bucket and brush, Stealthburner-style toolhead with status LED. The print shows as solid 3D lines.
+- **3D printer model**: the toolhead (Stealthburner + Clockwork 2.5 + Revo hotend + X carriage) and the 350 bed plate are meshes made from the official Voron CAD files (see models/README.md). Frame, flying gantry, X/Y/Z endstops (light green when hit), purge bucket and brush are simple shapes. The status LEDs change color. The print shows as solid 3D lines.
 - **Playback** at real speed, with a speed slider from 1x to 1000x and a time slider.
 
 - **printer.cfg editor** with a checker. It shows errors and warnings as you type, with the same error text that Klipper gives. Click an error to go to the line.

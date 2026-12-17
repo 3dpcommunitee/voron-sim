@@ -1,8 +1,13 @@
-// Simple 3D model of a Voron 2.4 350 made from basic shapes (no copied CAD files).
+// 3D model of a Voron 2.4 350. The Stealthburner toolhead and the bed plate are meshes made
+// from the official Voron CAD files (GPL-3, see models/README.md). The rest is basic shapes.
+// If the mesh files do not load, basic shapes are used for everything.
 // Units are mm. Z is up. Nozzle tip position = (x, y, z) in printer coordinates.
 // A Voron 2.4 has a "flying gantry": the bed does not move. The gantry moves in Z,
 // the X beam moves in Y on the gantry, and the toolhead moves in X on the X beam.
 import * as THREE from '../vendor/three.bundle.min.js';
+import { loadVsm } from './model-loader.js';
+
+const MODEL_URL = new URL('../models/', import.meta.url).href;
 
 const M = {
   frame: new THREE.MeshStandardMaterial({ color: 0x33363d, metalness: 0.45, roughness: 0.5 }),
@@ -18,6 +23,8 @@ const M = {
   sock: new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.7 }),
   brush: new THREE.MeshStandardMaterial({ color: 0x8a6a3a, roughness: 0.95 }),
   belt: new THREE.MeshStandardMaterial({ color: 0x0c0c0c, roughness: 0.9 }),
+  fan: new THREE.MeshStandardMaterial({ color: 0x18191c, metalness: 0.2, roughness: 0.6 }),
+  ptfe: new THREE.MeshStandardMaterial({ color: 0xe8e8e8, roughness: 0.5 }),
 };
 
 function box(w, d, h, mat, x = 0, y = 0, z = 0) {
@@ -40,11 +47,40 @@ function extrusion(a, b, size = 20) {
 }
 
 export class PrinterModel {
-  constructor(size = [350, 350, 310]) {
+  constructor(size = [350, 350, 310], onChange = null) {
     this.size = size;
+    this.onChange = onChange;
     this.root = new THREE.Group();
     this.endstopMats = {};
+    this.cad = false;
     this.build();
+    this.loadCad();
+  }
+
+  // Replace the basic-shape toolhead and bed plate with the real Voron meshes.
+  async loadCad() {
+    const [X, Y] = this.size;
+    try {
+      const [sb, bed] = await Promise.all([
+        loadVsm(MODEL_URL + 'stealthburner.vsm.gz'), loadVsm(MODEL_URL + 'bed350.vsm.gz')]);
+      const mats = {
+        black: M.black, red: M.red, fan: M.fan, metal: M.alu, steel: M.rail, motor: M.motor,
+        ptfe: M.ptfe, led: this.ledMat,
+      };
+      const th = new THREE.Group();
+      for (const [name, geo] of Object.entries(sb)) th.add(new THREE.Mesh(geo, mats[name] || M.black));
+      this.toolheadSimple.visible = false;
+      this.toolhead.add(th);
+      const plate = new THREE.Mesh(bed.bed, M.bed);
+      plate.scale.set((X + 6) / 355, (Y + 6) / 355, 1);
+      plate.position.set(X / 2, Y / 2 - 2, -0.6);
+      this.bedSimple.visible = false;
+      this.bedGroup.add(plate);
+      this.cad = true;
+      if (this.onChange) this.onChange();
+    } catch (e) {
+      console.warn('Voron CAD meshes not loaded, using basic shapes:', e);
+    }
   }
 
   build() {
@@ -74,7 +110,9 @@ export class PrinterModel {
 
     // ---- bed (fixed)
     const bed = new THREE.Group();
-    bed.add(box(X + 6, Y - 4, 8, M.bed, X / 2, (Y - 4) / 2, -4.6));
+    this.bedSimple = box(X + 6, Y - 4, 8, M.bed, X / 2, (Y - 4) / 2, -4.6);
+    bed.add(this.bedSimple);
+    this.bedGroup = bed;
     bed.add(box(X, Y - 8, 0.6, M.pei, X / 2, (Y - 8) / 2 + 1, -0.3));
     // bed support extrusions
     bed.add(extrusion([60, -10, -30], [60, Y + 30, -30]));
@@ -124,13 +162,13 @@ export class PrinterModel {
     const yMat = new THREE.MeshStandardMaterial({ color: 0x4a5058, emissive: 0x000000 });
     this.endstopMats.y = yMat;
     this.gantry.add(box(12, 6, 10, yMat, gx1 - 16, gy1 - 8, 22));
-    this.gantryBottomOffset = 48; // X beam centre above the nozzle tip
+    this.gantryBottomOffset = 51; // X beam centre above the nozzle tip (from the Stealthburner CAD)
     g.add(this.gantry);
 
     // ---- X beam (moves in Y on the gantry)
     this.xBeam = new THREE.Group();
     this.xBeam.add(extrusion([gx0, 0, 0], [gx1, 0, 0]));
-    this.xBeam.add(box(gx1 - gx0 - 40, 3, 9, M.rail, (gx0 + gx1) / 2, -11.5, 0));
+    this.xBeam.add(box(gx1 - gx0 - 40, 8, 12, M.rail, (gx0 + gx1) / 2, -14, 0));
     for (const x of [gx0, gx1]) this.xBeam.add(box(40, 44, 30, M.red, x, 0, 12));
     const xMat = new THREE.MeshStandardMaterial({ color: 0x4a5058, emissive: 0x000000 });
     this.endstopMats.x = xMat;
@@ -138,7 +176,9 @@ export class PrinterModel {
     this.gantry.add(this.xBeam);
 
     // ---- Stealthburner style toolhead (moves in X on the beam)
-    this.toolhead = this.makeToolhead();
+    this.toolhead = new THREE.Group();
+    this.toolheadSimple = this.makeToolhead();
+    this.toolhead.add(this.toolheadSimple);
     g.add(this.toolhead);
 
     this.setPosition(X / 2, Y / 2, 30);
@@ -206,7 +246,7 @@ export class PrinterModel {
   setPosition(x, y, z) {
     this.toolhead.position.set(x, y, z);
     this.gantry.position.z = z + this.gantryBottomOffset;
-    this.xBeam.position.y = y + 38;
+    this.xBeam.position.y = y + 52;
     for (const b of this.zBelts) {
       const top = this.gantry.position.z;
       b.mesh.scale.z = Math.max(1, top - b.bottom);
