@@ -746,6 +746,9 @@ export function printerSettings(sections) {
     hasProbe: sections.has('probe'),
     hasBedMesh: sections.has('bed_mesh'),
     hasArcs: sections.has('gcode_arcs'),
+    sensors: [...sections.keys()].filter((n) => n.startsWith('temperature_sensor ')).map((n) => ({
+      name: n.slice(19), type: (sections.get(n).options.get('sensor_type') || { value: '' }).value,
+    })),
     idleTimeout: g('idle_timeout', 'timeout', 600),
     macros,
   };

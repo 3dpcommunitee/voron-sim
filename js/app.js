@@ -146,6 +146,7 @@ function startPrinter(check) {
   printer = new VirtualPrinter(s, { log: logLine });
   if (viewer) viewer.configure(s);
   buildMacros();
+  buildTemps();
   logLine('// Klipper state: Ready (simulator). Start with "Home all".', 'ok');
   syncView();
   refreshAll();
@@ -282,21 +283,14 @@ function extrude(sign) {
   const len = parseFloat($('ex-len').value) || 0, sp = parseFloat($('ex-speed').value) || 5;
   exec(`M83\nG1 E${sign * len} F${sp * 60}`);
 }
-for (const [id, heater] of [['t-ext-t', 'M104'], ['t-bed-t', 'M140']]) {
-  $(id).addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter') return;
-    exec(`${heater} S${parseFloat($(id).value) || 0}`);
-    $(id).blur();
-  });
-  $(id).addEventListener('focus', () => { $(id).dataset.editing = '1'; });
-  $(id).addEventListener('blur', () => { delete $(id).dataset.editing; });
-}
 $('presets').addEventListener('change', (e) => {
   if (!e.target.value) return;
   const [h, b] = e.target.value.split(',').map(Number);
-  exec(h || b ? `M104 S${h}\nM140 S${b}` : 'TURN_OFF_HEATERS');
+  exec(`M104 S${h}\nM140 S${b}`);
   e.target.value = '';
 });
+$('cooldown').addEventListener('click', () => exec('TURN_OFF_HEATERS'));
+$('g32').addEventListener('click', () => exec('G32'));
 function slider(id, fmt, cmd) {
   const el = $(id);
   el.addEventListener('input', () => { $(id + '-v').textContent = fmt(el.value); });
@@ -427,6 +421,7 @@ function refreshAll() {
   const playing = viewer && viewer.playing;
   if (printer.shutdown) { chip.textContent = 'Shutdown'; chip.className = 'chip bad'; }
   else if (playing) { chip.textContent = printJob ? 'Printing' : 'Busy'; chip.className = 'chip busy'; }
+  else if (printJob && t < printJob.end - 1e-6) { chip.textContent = 'Paused'; chip.className = 'chip'; }
   else { chip.textContent = 'Ready'; chip.className = 'chip ok'; }
   banner.hidden = !printer.shutdown;
   if (printer.shutdown) {
@@ -442,12 +437,7 @@ function refreshAll() {
   $('qgl').classList.toggle('homed', printer.qglApplied);
   // temps
   const st = stateAt(t);
-  $('t-ext').textContent = st.e.toFixed(1) + '°C';
-  $('t-bed').textContent = st.b.toFixed(1) + '°C';
-  $('t-ext-p').textContent = st.et > 0 ? (st.e < st.et - 1 ? '100%' : 'holding') : 'off';
-  $('t-bed-p').textContent = st.bt > 0 ? (st.b < st.bt - 1 ? Math.round(printer.s.bedMaxPower * 100) + '%' : 'holding') : 'off';
-  if (!$('t-ext-t').dataset.editing) $('t-ext-t').value = String(st.et);
-  if (!$('t-bed-t').dataset.editing) $('t-bed-t').value = String(st.bt);
+  refreshTemps(st, t);
   $('sl-fan-v').textContent = Math.round(st.fan * 100) + '%';
   if (document.activeElement !== $('sl-fan')) $('sl-fan').value = String(Math.round(st.fan * 100));
   drawChart(t);
@@ -484,6 +474,100 @@ function refreshAll() {
   }
 }
 
+// ================================================================ temperatures (Mainsail style)
+const HEATERS = [
+  { key: 'extruder', label: 'Extruder', cmd: 'M104', color: '#ff5252', presets: [0, 215, 240, 250, 255] },
+  { key: 'heater_bed', label: 'Heater Bed', cmd: 'M140', color: '#40c4ff', presets: [0, 60, 80, 105, 110] },
+];
+const SENSOR_COLORS = ['#ffd740', '#b388ff', '#69f0ae', '#ff80ab'];
+let tempRows = {};
+const hidden = new Set();
+let series = [];
+
+function sensorValue(sensor, st, t) {
+  // simple made-up model: the board warms a little when the bed is hot
+  if (sensor.type === 'temperature_mcu') return 36 + (st.b - 25) * 0.07 + Math.sin(t / 60) * 0.3;
+  if (sensor.type === 'temperature_host') return 47 + Math.sin(t / 45) * 0.8;
+  return 25 + (st.b - 25) * 0.25; // chamber-like sensor
+}
+
+function buildTemps() {
+  const tb = $('temp-rows');
+  tb.textContent = '';
+  tempRows = {};
+  series = [];
+  if (!printer) return;
+  const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  for (const h of HEATERS) {
+    if (!printer.heaters[h.key].exists) continue;
+    const tr = mk('tr');
+    const name = mk('td'); const nm = mk('span', 'tname');
+    nm.innerHTML = '<svg><use href="#i-temp"/></svg>';
+    nm.firstChild.style.color = h.color;
+    nm.append(h.label); name.append(nm);
+    const state = mk('td'); const sw = mk('div', 'state'); const stxt = mk('span', '', 'off'); const bar = mk('div', 'pw'); const fill = mk('div'); bar.append(fill); sw.append(stxt, bar); state.append(sw);
+    const cur = mk('td', '', '25.0°C');
+    const tgt = mk('td'); const box = mk('span', 'target');
+    const inp = document.createElement('input'); inp.inputMode = 'decimal'; inp.setAttribute('aria-label', h.label + ' target');
+    const sel = document.createElement('select'); sel.setAttribute('aria-label', h.label + ' presets');
+    sel.append(new Option('▾', ''));
+    for (const v of h.presets) sel.append(new Option(v ? `${v}°C` : 'Off', String(v)));
+    sel.addEventListener('change', () => { if (sel.value !== '') exec(`${h.cmd} S${sel.value}`); sel.value = ''; });
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { exec(`${h.cmd} S${parseFloat(inp.value) || 0}`); inp.blur(); } });
+    inp.addEventListener('focus', () => { inp.dataset.editing = '1'; });
+    inp.addEventListener('blur', () => { delete inp.dataset.editing; });
+    box.append(inp, sel); tgt.append(box, ' °C');
+    tr.append(name, state, cur, tgt);
+    tb.append(tr);
+    tempRows[h.key] = { stxt, fill, cur, inp };
+    series.push({ id: h.key, label: h.label, color: h.color, get: (st) => (h.key === 'extruder' ? st.e : st.b) });
+    series.push({ id: h.key + '_t', label: h.label + ' target', color: h.color, dash: true, get: (st) => (h.key === 'extruder' ? st.et : st.bt) });
+  }
+  printer.s.sensors.forEach((sn, i) => {
+    const tr = mk('tr', 'sensor');
+    const color = SENSOR_COLORS[i % SENSOR_COLORS.length];
+    const name = mk('td'); const nm = mk('span', 'tname');
+    nm.innerHTML = '<svg><use href="#i-temp"/></svg>';
+    nm.firstChild.style.color = color;
+    nm.append(sn.name.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()));
+    name.append(nm);
+    const cur = mk('td', '', '-');
+    tr.append(name, mk('td', '', 'sensor'), cur, mk('td', '', ''));
+    tb.append(tr);
+    tempRows['sensor_' + sn.name] = { cur };
+    series.push({ id: 'sensor_' + sn.name, label: sn.name.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()), color, get: (st, t) => sensorValue(sn, st, t) });
+  });
+  const leg = $('chart-legend');
+  leg.textContent = '';
+  for (const se of series) {
+    const l = document.createElement('label');
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !hidden.has(se.id);
+    cb.addEventListener('change', () => { if (cb.checked) hidden.delete(se.id); else hidden.add(se.id); drawChart(viewTime()); });
+    const i = document.createElement('i'); i.style.background = se.color; if (se.dash) i.style.opacity = '0.5';
+    l.append(cb, i, se.label);
+    leg.append(l);
+  }
+}
+
+function refreshTemps(st, t) {
+  const ext = tempRows.extruder, bed = tempRows.heater_bed;
+  const pw = (cur, tgt, max) => (tgt <= 0 ? 0 : cur < tgt - 1 ? max : Math.min(max, 0.15 + (tgt - 25) / 600));
+  const show = (row, cur, tgt, max) => {
+    if (!row) return;
+    row.cur.textContent = cur.toFixed(1) + '°C';
+    const p = pw(cur, tgt, max);
+    row.stxt.textContent = tgt > 0 ? Math.round(p * 100) + '%' : 'off';
+    row.fill.style.width = (p * 100).toFixed(0) + '%';
+    if (!row.inp.dataset.editing) row.inp.value = String(tgt);
+  };
+  show(ext, st.e, st.et, 1);
+  show(bed, st.b, st.bt, printer.s.bedMaxPower);
+  for (const sn of printer.s.sensors) {
+    const row = tempRows['sensor_' + sn.name];
+    if (row) row.cur.textContent = sensorValue(sn, st, t).toFixed(1) + '°C';
+  }
+}
+
 // temperature chart: last 10 minutes of printer time up to t
 const chart = $('tchart');
 function drawChart(t) {
@@ -494,39 +578,81 @@ function drawChart(t) {
   const c = chart.getContext('2d');
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.clearRect(0, 0, w, h);
-  const span = 600, t0 = t - span, maxT = 300, padL = 34, padB = 16;
+  const span = 600, t0 = t - span, maxT = 300, padL = 34, padB = 18;
   const X = (tt) => padL + (w - padL - 6) * (tt - t0) / span;
-  const Y = (v) => (h - padB) - (h - padB - 6) * Math.max(0, v) / maxT;
+  const Y = (v) => (h - padB) - (h - padB - 6) * Math.max(0, Math.min(maxT, v)) / maxT;
   c.font = '10px sans-serif'; c.fillStyle = '#777'; c.strokeStyle = '#2c2c2c'; c.lineWidth = 1;
   for (let v = 0; v <= maxT; v += 50) { c.beginPath(); c.moveTo(padL, Y(v)); c.lineTo(w - 6, Y(v)); c.stroke(); c.fillText(String(v), 6, Y(v) + 3); }
-  c.fillText('-10 min', padL, h - 3); c.fillText('now', w - 26, h - 3);
+  for (let m = 10; m >= 0; m -= 2) { const x = X(t - m * 60); c.fillText(m ? `-${m} min` : 'now', Math.min(w - 26, x - 12), h - 4); }
   if (!printer) return;
-  const hist = printer.history;
   const pts = [];
-  for (const s of hist) if (s.t >= t0 - 2 && s.t <= t) pts.push(s);
-  const now = stateAt(t);
-  pts.push({ t, ...now });
-  const line = (key, color, dash) => {
-    c.beginPath(); c.strokeStyle = color; c.lineWidth = dash ? 1 : 2; c.setLineDash(dash ? [4, 4] : []);
-    pts.forEach((s, i) => { const x = X(Math.max(t0, s.t)), y = Y(s[key]); if (i) c.lineTo(x, y); else c.moveTo(x, y); });
-    c.stroke(); c.setLineDash([]);
-  };
-  line('et', 'rgba(255,82,82,.6)', true); line('bt', 'rgba(64,196,255,.6)', true);
-  line('e', '#ff5252'); line('b', '#40c4ff');
+  for (const s of printer.history) if (s.t >= t0 - 2 && s.t <= t) pts.push(s);
+  pts.push({ t, ...stateAt(t) });
+  for (const se of series) {
+    if (hidden.has(se.id)) continue;
+    c.beginPath(); c.strokeStyle = se.color; c.globalAlpha = se.dash ? 0.6 : 1; c.lineWidth = se.dash ? 1 : 2; c.setLineDash(se.dash ? [4, 4] : []);
+    pts.forEach((s, i) => { const x = X(Math.max(t0, s.t)), y = Y(se.get(s, s.t)); if (i) c.lineTo(x, y); else c.moveTo(x, y); });
+    c.stroke();
+  }
+  c.setLineDash([]); c.globalAlpha = 1;
 }
 
 // ================================================================ files
+// Files are kept in this browser with IndexedDB, so they stay after a reload.
+const DB_NAME = 'voronsim', DB_STORE = 'files';
+function db() {
+  return new Promise((res, rej) => {
+    if (!('indexedDB' in window)) { rej(new Error('no IndexedDB')); return; }
+    const r = indexedDB.open(DB_NAME, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(DB_STORE, { keyPath: 'name' });
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function dbDo(mode, fn) {
+  try {
+    const d = await db();
+    return await new Promise((res, rej) => {
+      const tx = d.transaction(DB_STORE, mode);
+      const req = fn(tx.objectStore(DB_STORE));
+      tx.oncomplete = () => res(req && req.result);
+      tx.onerror = () => rej(tx.error);
+    });
+  } catch (e) { console.warn('File storage not available:', e.message); return null; }
+}
+async function loadStoredFiles() {
+  const all = await dbDo('readonly', (st) => st.getAll());
+  if (all && all.length) { files = all.sort((a, b) => b.added - a.added); renderFiles(); }
+}
+
+async function gcodeText(blob, name) {
+  if (/\.gz$/i.test(name) && 'DecompressionStream' in window) {
+    const stream = blob.stream().pipeThrough(new DecompressionStream('gzip'));
+    return await new Response(stream).text();
+  }
+  return await blob.text();
+}
+
 function addFile(name, content) {
-  files = files.filter((f) => f.name !== name);
-  files.unshift({ name, text: content, size: content.length, lines: content.split('\n').length });
+  name = name.replace(/\.gz$/i, '');
+  const f = { name, text: content, size: content.length, lines: content.split('\n').length, added: Date.now() };
+  files = files.filter((x) => x.name !== name);
+  files.unshift(f);
   renderFiles();
+  dbDo('readwrite', (st) => st.put(f));
+  return f;
+}
+function removeFile(f) {
+  files = files.filter((x) => x !== f);
+  renderFiles();
+  dbDo('readwrite', (st) => st['delete'](f.name));
 }
 function renderFiles() {
   const tb = $('file-rows');
   tb.textContent = '';
   if (!files.length) {
     const tr = document.createElement('tr'); const td = document.createElement('td');
-    td.colSpan = 4; td.className = 'muted'; td.textContent = 'No files. Upload a .gcode file or make a test cube.';
+    td.colSpan = 4; td.className = 'muted'; td.textContent = 'No files yet. Upload a .gcode file, drag one onto the page, or add a sample print below.';
     tr.append(td); tb.append(tr); return;
   }
   for (const f of files) {
@@ -537,22 +663,90 @@ function renderFiles() {
     const mk = (label, cls, fn) => { const b = document.createElement('button'); b.className = 'btn small ' + cls; b.textContent = label; b.addEventListener('click', fn); td.append(b, ' '); };
     mk('Print', 'primary', () => printFile(f));
     mk('View', '', () => { const pre = $('gc-preview'); pre.hidden = false; pre.textContent = f.text.split('\n').slice(0, 400).join('\n'); });
-    mk('Delete', '', () => { files = files.filter((x) => x !== f); renderFiles(); });
+    mk('Download', '', () => download(f.name, f.text));
+    mk('Remove', '', () => removeFile(f));
     tr.append(td);
     tb.append(tr);
   }
 }
-$('gc-open').addEventListener('change', async (e) => {
-  for (const f of e.target.files) {
+
+async function uploadFiles(list, printAfter) {
+  let last = null;
+  for (const f of list) {
+    if (!/\.(gcode|gco|g|txt)(\.gz)?$/i.test(f.name)) { logLine(`!! ${f.name} is not a G-code file (.gcode).`, 'error'); continue; }
     if (f.size > MAX_FILE) { showGcError(`${f.name} is too big (${(f.size / 1e6).toFixed(0)} MB). Limit is 200 MB.`); continue; }
-    addFile(f.name, await f.text());
+    last = addFile(f.name, await gcodeText(f, f.name));
+    logLine(`// Uploaded ${last.name} (${last.lines.toLocaleString()} lines)`, 'info');
   }
-  e.target.value = '';
-});
+  if (printAfter && last) printFile(last);
+}
+$('gc-open').addEventListener('change', async (e) => { await uploadFiles([...e.target.files], false); e.target.value = ''; });
+$('up-print').addEventListener('change', async (e) => { await uploadFiles([...e.target.files], true); e.target.value = ''; });
 $('gc-sample').addEventListener('click', () => {
   const s = printer ? printer.s : { nozzle: 0.4, filament: 1.75, max: [350, 350, 310] };
   addFile('test-cube-20mm.gcode', makeTestCube({ nozzle: s.nozzle, filament: s.filament, cx: s.max[0] / 2, cy: s.max[1] / 2 }));
 });
+
+// drag and drop a file anywhere on the page
+let dragDepth = 0;
+window.addEventListener('dragenter', (e) => { if ([...(e.dataTransfer.types || [])].includes('Files')) { dragDepth++; $('dropzone').hidden = false; e.preventDefault(); } });
+window.addEventListener('dragover', (e) => { if (!$('dropzone').hidden) e.preventDefault(); });
+window.addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) $('dropzone').hidden = true; });
+window.addEventListener('drop', async (e) => {
+  if ($('dropzone').hidden) return;
+  e.preventDefault(); dragDepth = 0; $('dropzone').hidden = true;
+  const list = [...e.dataTransfer.files];
+  if (list.length === 1 && /\.cfg$/i.test(list[0].name)) { text.value = await list[0].text(); runCheck(); showPage('machine'); return; }
+  await uploadFiles(list, false);
+  showPage('files');
+});
+
+// sample prints (sliced for the stock Voron 2.4 350)
+let samples = [];
+async function loadSamples() {
+  try {
+    const r = await fetch('prints/index.json', { cache: 'no-cache' });
+    samples = await r.json();
+  } catch (e) {
+    $('samples').textContent = 'Could not load the sample list. (Open the page from a web server, not as a file.)';
+    return;
+  }
+  renderSamples('all');
+}
+function renderSamples(cat) {
+  const box = $('samples');
+  box.textContent = '';
+  for (const s of samples) {
+    if (cat !== 'all' && s.category !== cat) continue;
+    const card = document.createElement('div'); card.className = 'sample';
+    const h = document.createElement('h4'); const badge = document.createElement('span');
+    badge.className = 'badge ' + s.category; badge.textContent = s.category;
+    h.append(s.name, badge);
+    const p = document.createElement('p'); p.textContent = s.description;
+    const meta = document.createElement('div'); meta.className = 'meta';
+    meta.textContent = `By ${s.author} · ${s.license} · ${(s.size / 1e6).toFixed(1)} MB`;
+    const acts = document.createElement('div'); acts.className = 'acts';
+    const pr = document.createElement('button'); pr.className = 'btn small primary'; pr.textContent = 'Print';
+    const add = document.createElement('button'); add.className = 'btn small'; add.textContent = 'Add to my files';
+    const get = async (btn) => {
+      const old = btn.textContent; btn.textContent = 'Loading…'; btn.disabled = true;
+      try {
+        const r = await fetch('prints/' + s.file);
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return addFile(s.file, await gcodeText(await r.blob(), s.file));
+      } catch (e) { showGcError(`Could not load ${s.name}: ${e.message}`); return null; }
+      finally { btn.textContent = old; btn.disabled = false; }
+    };
+    pr.addEventListener('click', async () => { const f = await get(pr); if (f) printFile(f); });
+    add.addEventListener('click', () => get(add));
+    acts.append(pr, add);
+    card.append(h, p, meta, acts);
+    box.append(card);
+  }
+}
+for (const b of $$('#sample-filter .chipbtn')) {
+  b.addEventListener('click', () => { for (const o of $$('#sample-filter .chipbtn')) o.classList.toggle('on', o === b); renderSamples(b.dataset.cat); });
+}
 
 function showStats(obj) {
   const dl = $('gc-stats'); dl.textContent = '';
@@ -637,6 +831,9 @@ try {
 setSpeedUI();
 text.value = loadStoredConfig();
 startPrinter(runCheck());
+renderFiles();
+loadStoredFiles();
+loadSamples();
 showPage(location.hash.slice(1) || 'dashboard');
 
 // The printer clock runs while nothing plays, so heaters warm up and cool down.

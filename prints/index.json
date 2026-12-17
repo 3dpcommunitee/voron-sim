@@ -1,0 +1,112 @@
+[
+ {
+  "file": "benchy.gcode.gz",
+  "name": "3DBenchy",
+  "category": "fun",
+  "description": "The famous little boat. Tests overhangs, bridges and small details.",
+  "author": "Creative Tools (3DBenchy.com)",
+  "license": "CC BY-ND 4.0",
+  "source": "https://www.3dbenchy.com/",
+  "size": 3589487,
+  "lines": 151249
+ },
+ {
+  "file": "calicat.gcode.gz",
+  "name": "Calibration Cat",
+  "category": "fun",
+  "description": "A small cat with overhangs and a bridge. Quick and cute.",
+  "author": "Dezign",
+  "license": "CC BY",
+  "source": "https://www.thingiverse.com/thing:1545913",
+  "size": 710772,
+  "lines": 30409
+ },
+ {
+  "file": "spot.gcode.gz",
+  "name": "Spot the Cow",
+  "category": "fun",
+  "description": "A smooth cow. Uses supports under the belly and head.",
+  "author": "Keenan Crane",
+  "license": "CC0 1.0 (public domain)",
+  "source": "https://www.cs.cmu.edu/~kmcrane/Projects/ModelRepository/",
+  "size": 4788172,
+  "lines": 191978
+ },
+ {
+  "file": "bunny.gcode.gz",
+  "name": "Stanford Bunny",
+  "category": "fun",
+  "description": "The classic 3D scan, scaled to 60 mm tall.",
+  "author": "Stanford University Computer Graphics Laboratory",
+  "license": "Free to use with credit",
+  "source": "http://graphics.stanford.edu/data/3Dscanrep/",
+  "size": 6190943,
+  "lines": 241405
+ },
+ {
+  "file": "teapot.gcode.gz",
+  "name": "Utah Teapot",
+  "category": "fun",
+  "description": "The classic computer graphics teapot (1975). Uses supports.",
+  "author": "Martin Newell",
+  "license": "Public domain",
+  "source": "https://github.com/alecjacobson/common-3d-test-models",
+  "size": 3442373,
+  "lines": 136680
+ },
+ {
+  "file": "voron_cube.gcode.gz",
+  "name": "Voron Design Cube v7",
+  "category": "calibration",
+  "description": "Checks size (30 mm), corners, and surface quality. The standard Voron test.",
+  "author": "Voron Design",
+  "license": "GPL-3.0",
+  "source": "https://github.com/VoronDesign/Voron-2",
+  "size": 2533202,
+  "lines": 98119
+ },
+ {
+  "file": "temptower.gcode.gz",
+  "name": "Temperature Tower (ABS 260 to 230 C)",
+  "category": "calibration",
+  "description": "7 blocks of 10 mm. The hotend drops 5 C per block. Pick the block that looks best.",
+  "author": "OrcaSlicer project",
+  "license": "AGPL-3.0",
+  "source": "https://github.com/SoftFever/OrcaSlicer",
+  "size": 2290233,
+  "lines": 98378
+ },
+ {
+  "file": "ringing_tower.gcode.gz",
+  "name": "Ringing Tower (input shaper test)",
+  "category": "calibration",
+  "description": "Acceleration goes up 500 mm/s2 every 5 mm (1500 to 7500). Shows ringing (ghosting) for input shaper tuning.",
+  "author": "Klipper project",
+  "license": "GPL-3.0",
+  "source": "https://www.klipper3d.org/Resonance_Compensation.html",
+  "size": 701683,
+  "lines": 25415
+ },
+ {
+  "file": "stringhell.gcode.gz",
+  "name": "String Hell (retraction test)",
+  "category": "calibration",
+  "description": "Many thin towers. Shows stringing, so you can tune retraction.",
+  "author": "OrcaSlicer project",
+  "license": "AGPL-3.0",
+  "source": "https://github.com/SoftFever/OrcaSlicer",
+  "size": 846894,
+  "lines": 41700
+ },
+ {
+  "file": "tolerance.gcode.gz",
+  "name": "Tolerance Test",
+  "category": "calibration",
+  "description": "Pegs in holes with different gaps. Shows how tight parts can fit.",
+  "author": "OrcaSlicer project",
+  "license": "AGPL-3.0",
+  "source": "https://github.com/SoftFever/OrcaSlicer",
+  "size": 1055187,
+  "lines": 44276
+ }
+]

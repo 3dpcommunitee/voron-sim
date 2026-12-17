@@ -98,9 +98,14 @@ main { padding: 12px; flex: 1; }
 .pos-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .pos-row label { display: flex; align-items: center; gap: 6px; font-weight: 600; }
 .pos-row input { width: 100%; font-family: var(--mono); }
-.home-row { display: flex; gap: 6px; margin: 10px 0; flex-wrap: wrap; }
-.home-row .btn { flex: 1; min-width: 44px; }
+.home-row { display: flex; gap: 10px; margin: 10px 0; align-items: center; }
+.row-label { width: 72px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; flex: none; }
+.btn-group { display: flex; flex: 1; gap: 2px; }
+.btn-group .btn { flex: 1; min-width: 44px; border-radius: 0; }
+.btn-group .btn:first-child { border-radius: 4px 0 0 4px; }
+.btn-group .btn:last-child { border-radius: 0 4px 4px 0; }
 #home-all { flex: 2.4; }
+#g32 { flex: 2; }
 .jog { display: flex; gap: 14px; justify-content: center; }
 .pad { display: grid; grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(3, 44px); gap: 4px; }
 .pad [data-jog="Y+"] { grid-column: 2; grid-row: 1; }
@@ -140,9 +145,35 @@ main { padding: 12px; flex: 1; }
 .temps td:first-child { font-family: inherit; }
 .temps input { width: 70px; font-family: var(--mono); }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
-.dot.ext { background: #ff5252; }
-.dot.bed { background: #40c4ff; }
-#tchart { width: 100%; height: 140px; display: block; margin-top: 10px; background: #181818; border-radius: 4px; }
+.temps tr.sensor td { color: rgba(255,255,255,.7); }
+.temps .tname { display: flex; align-items: center; gap: 8px; }
+.temps .tname svg { width: 18px; height: 18px; }
+.temps .state { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.temps .pw { width: 60px; height: 4px; background: #333; border-radius: 2px; overflow: hidden; }
+.temps .pw > div { height: 100%; background: var(--warn); }
+.target { display: inline-flex; align-items: center; }
+.target input { border-radius: 4px 0 0 4px !important; }
+.target select { width: 30px; padding: 0 8px !important; appearance: none; -webkit-appearance: none; cursor: pointer; border-radius: 0 4px 4px 0 !important; border-left: 0 !important; color: var(--muted); }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; font-size: 12px; }
+.chart-legend label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; color: var(--muted); }
+.chart-legend i { width: 14px; height: 3px; display: inline-block; border-radius: 2px; }
+#tchart { width: 100%; height: 180px; display: block; margin-top: 6px; background: #181818; border-radius: 4px; }
+.gap-top { margin-top: 12px; }
+.filter { display: flex; gap: 6px; margin-bottom: 10px; }
+.chipbtn { border: 1px solid #444; background: #262626; color: var(--muted); padding: 4px 12px; border-radius: 14px; cursor: pointer; font-size: 12.5px; }
+.chipbtn.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.samples { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.sample { background: #252525; border-radius: 4px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.sample h4 { margin: 0; font-size: 14px; font-weight: 500; display: flex; gap: 8px; align-items: center; }
+.sample p { margin: 0; font-size: 12.5px; color: rgba(255,255,255,.7); flex: 1; }
+.sample .meta { font-size: 11.5px; color: var(--muted); }
+.sample .acts { display: flex; gap: 6px; }
+.badge { font-size: 10.5px; padding: 1px 7px; border-radius: 9px; text-transform: uppercase; letter-spacing: .05em; }
+.badge.fun { background: rgba(76,175,80,.2); color: #81c784; }
+.badge.calibration { background: rgba(33,150,243,.2); color: #90caf9; }
+.dropzone { position: fixed; inset: 0; z-index: 50; background: rgba(18,18,18,.85); display: flex; align-items: center; justify-content: center; }
+.dropzone[hidden] { display: none; }
+.dropzone div { border: 3px dashed var(--primary); border-radius: 12px; padding: 60px 80px; font-size: 22px; }
 
 /* console */
 .cmdline { display: flex; gap: 8px; }

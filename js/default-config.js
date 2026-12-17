@@ -200,6 +200,20 @@ pid_ki: 2.347
 pid_kd: 363.769
 
 #####################################################################
+#   Extra temperature sensors (shown in the Temperatures card)
+#####################################################################
+
+[temperature_sensor octopus]
+sensor_type: temperature_mcu
+min_temp: 0
+max_temp: 100
+
+[temperature_sensor raspberry_pi]
+sensor_type: temperature_host
+min_temp: 10
+max_temp: 100
+
+#####################################################################
 #   Probe (inductive, used for QUAD_GANTRY_LEVEL)
 #####################################################################
 

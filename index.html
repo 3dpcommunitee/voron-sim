@@ -80,6 +80,7 @@
               <div class="play-row">
                 <button class="btn primary" id="pb-play"><svg><use href="#i-play"/></svg><span>Play</span></button>
                 <button class="btn" id="pb-restart" title="Play again from the start">From start</button>
+                <label class="btn filebtn" title="Upload a .gcode file and print it now">Upload &amp; print<input type="file" id="up-print" accept=".gcode,.gco,.g,.gz,.txt"></label>
                 <label class="speed">Playback speed <b id="pb-speed-label">1x</b>
                   <input type="range" id="pb-speed" min="0" max="100" value="0" aria-label="Playback speed">
                 </label>
@@ -99,11 +100,20 @@
                 <label>Z<input id="pos-z" inputmode="decimal" aria-label="Z position"></label>
               </div>
               <div class="home-row">
-                <button class="btn axis" id="home-all" title="G28"><svg><use href="#i-home"/></svg>Home all</button>
-                <button class="btn axis" id="home-x" title="G28 X">X</button>
-                <button class="btn axis" id="home-y" title="G28 Y">Y</button>
-                <button class="btn axis" id="home-z" title="G28 Z">Z</button>
-                <button class="btn axis" id="qgl" title="QUAD_GANTRY_LEVEL">QGL</button>
+                <span class="row-label">Homing</span>
+                <div class="btn-group">
+                  <button class="btn axis" id="home-all" title="G28"><svg><use href="#i-home"/></svg>Home all</button>
+                  <button class="btn axis" id="home-x" title="G28 X">X</button>
+                  <button class="btn axis" id="home-y" title="G28 Y">Y</button>
+                  <button class="btn axis" id="home-z" title="G28 Z">Z</button>
+                </div>
+              </div>
+              <div class="home-row">
+                <span class="row-label">Leveling</span>
+                <div class="btn-group">
+                  <button class="btn axis" id="qgl" title="QUAD_GANTRY_LEVEL: probe 4 points and level the gantry">QGL</button>
+                  <button class="btn plain" id="g32" title="G32 macro: home, QGL, home again, park">Home + Level</button>
+                </div>
               </div>
               <div class="jog">
                 <div class="pad">
@@ -173,18 +183,16 @@
                 <option value="240,80">PETG (240 / 80)</option>
                 <option value="250,105">ABS (250 / 105)</option>
                 <option value="255,105">ASA (255 / 105)</option>
-                <option value="0,0">Cooldown</option>
               </select>
+              <button class="btn small" id="cooldown" title="TURN_OFF_HEATERS">Cooldown</button>
             </div>
             <div class="card-body">
               <table class="temps">
-                <thead><tr><th>Name</th><th>Power</th><th>Actual</th><th>Target</th></tr></thead>
-                <tbody>
-                  <tr><td><span class="dot ext"></span>Extruder</td><td id="t-ext-p">off</td><td id="t-ext">25.0°C</td><td><input id="t-ext-t" inputmode="decimal" aria-label="Extruder target"> °C</td></tr>
-                  <tr><td><span class="dot bed"></span>Heater bed</td><td id="t-bed-p">off</td><td id="t-bed">25.0°C</td><td><input id="t-bed-t" inputmode="decimal" aria-label="Bed target"> °C</td></tr>
-                </tbody>
+                <thead><tr><th>Name</th><th>State</th><th>Current</th><th>Target</th></tr></thead>
+                <tbody id="temp-rows"></tbody>
               </table>
-              <canvas id="tchart" height="140" aria-label="Temperature chart"></canvas>
+              <div class="chart-legend" id="chart-legend"></div>
+              <canvas id="tchart" height="180" aria-label="Temperature chart"></canvas>
             </div>
           </div>
 
@@ -228,17 +236,29 @@
     <!-- ================= FILES ================= -->
     <section class="page" id="page-files">
       <div class="card">
-        <div class="card-head"><svg><use href="#i-files"/></svg>G-Code Files<span class="spacer"></span>
-          <label class="btn primary small filebtn">Upload<input type="file" id="gc-open" accept=".gcode,.gco,.g,.txt" multiple></label>
+        <div class="card-head"><svg><use href="#i-files"/></svg>My G-Code Files<span class="spacer"></span>
+          <label class="btn primary small filebtn">Upload<input type="file" id="gc-open" accept=".gcode,.gco,.g,.gz,.txt" multiple></label>
           <button class="btn small" id="gc-sample">Make test cube</button>
         </div>
         <div class="card-body">
-          <p class="muted">Files stay in this browser tab. "Print" runs the file in the virtual printer from a fresh start, then plays it on the Dashboard. It stops at the first error, the same as Klipper.</p>
-          <table class="files"><thead><tr><th>Name</th><th>Size</th><th>Lines</th><th></th></tr></thead><tbody id="file-rows"><tr><td colspan="4" class="muted">No files. Upload a .gcode file or make a test cube.</td></tr></tbody></table>
+          <p class="muted">Upload a file here, use "Upload &amp; print" on the Dashboard, or drag a .gcode file onto the page. Your files stay in this browser (they are not sent anywhere) and are kept when you close the page. "Print" runs the file in the virtual printer from a fresh start, then plays it on the Dashboard. It stops at the first error, the same as Klipper.</p>
+          <table class="files"><thead><tr><th>Name</th><th>Size</th><th>Lines</th><th></th></tr></thead><tbody id="file-rows"></tbody></table>
           <div class="pbar slim"><div id="gc-bar"></div></div>
           <dl class="stats" id="gc-stats"></dl>
           <div class="gc-error" id="gc-error" hidden></div>
           <pre class="gc-preview" id="gc-preview" hidden></pre>
+        </div>
+      </div>
+      <div class="card gap-top">
+        <div class="card-head"><svg><use href="#i-cube"/></svg>Sample prints<span class="spacer"></span><span class="muted">Sliced for a stock Voron 2.4 350, 0.4 mm nozzle, ABS</span></div>
+        <div class="card-body">
+          <div class="filter" id="sample-filter">
+            <button class="chipbtn on" data-cat="all">All</button>
+            <button class="chipbtn" data-cat="fun">Fun</button>
+            <button class="chipbtn" data-cat="calibration">Calibration</button>
+          </div>
+          <div class="samples" id="samples"><p class="muted">Loading the list…</p></div>
+          <p class="muted">Credits and licenses: see <a href="prints/README.md" target="_blank" rel="noopener">prints/README.md</a>. The models are by their authors; this project only sliced them.</p>
         </div>
       </div>
     </section>
@@ -296,6 +316,7 @@
   </main>
 </div>
 <datalist id="cmd-list"></datalist>
+<div class="dropzone" id="dropzone" hidden><div>Drop G-code to upload it to the printer</div></div>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>
