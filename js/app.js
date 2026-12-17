@@ -5,10 +5,13 @@ import { VirtualPrinter, GcodeError } from './printer.js';
 import { makeTestCube, LESSONS } from './sample-gcode.js';
 import { Viewer } from './viewer.js';
 import { COMMANDS, resolveAlias, macroLabel } from './commands.js';
+import { initPrepare } from './prepare.js';
 
 const $ = (id) => document.getElementById(id);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
 const STORE_KEY = 'voronsim.printer.cfg';
+let prep = null;
+let bedSize = [350, 350, 310];
 const SPEED_KEY = 'voronsim.speed';
 const MAX_FILE = 200 * 1024 * 1024;
 
@@ -26,6 +29,7 @@ function showPage(name) {
   for (const a of $$('.nav')) a.classList.toggle('active', a.dataset.page === name);
   $('sidebar').classList.remove('open');
   if (name === 'dashboard' && viewer) viewer.resize();
+  if (name === 'prepare' && prep) prep.show();
   if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
 }
 window.addEventListener('hashchange', () => showPage(location.hash.slice(1)));
@@ -145,6 +149,8 @@ function startPrinter(check) {
   const s = printerSettings(check.sections);
   printer = new VirtualPrinter(s, { log: logLine });
   if (viewer) viewer.configure(s);
+  bedSize = [s.max[0], s.max[1], s.max[2]];
+  if (prep && prep.plate.size.join() !== bedSize.join()) prep.setBedSize(bedSize);
   buildMacros();
   buildTemps();
   logLine('// Klipper state: Ready (simulator). Start with "Home all".', 'ok');
@@ -697,6 +703,8 @@ window.addEventListener('drop', async (e) => {
   e.preventDefault(); dragDepth = 0; $('dropzone').hidden = true;
   const list = [...e.dataTransfer.files];
   if (list.length === 1 && /\.cfg$/i.test(list[0].name)) { text.value = await list[0].text(); runCheck(); showPage('machine'); return; }
+  const models = list.filter(f => /\.(stl|obj)(\.gz)?$/i.test(f.name));
+  if (models.length) { showPage('prepare'); await prep.addFiles(models); if (models.length === list.length) return; }
   await uploadFiles(list, false);
   showPage('files');
 });
@@ -822,7 +830,7 @@ async function printFile(file) {
 // ================================================================ start
 try {
   viewer = new Viewer($('viewer'));
-  if (new URLSearchParams(location.search).has('debug')) window.__sim = { viewer, get printer() { return printer; } };
+  if (new URLSearchParams(location.search).has('debug')) window.__sim = { viewer, get printer() { return printer; }, get prep() { return prep; } };
   viewer.onTick = () => refreshAll();
 } catch (e) {
   console.error(e);
@@ -831,6 +839,7 @@ try {
 setSpeedUI();
 text.value = loadStoredConfig();
 startPrinter(runCheck());
+try { prep = initPrepare({ size: bedSize, log: logLine }); } catch (e) { console.error('Prepare page failed', e); }
 renderFiles();
 loadStoredFiles();
 loadSamples();

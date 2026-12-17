@@ -5,6 +5,7 @@ import { checkConfig, printerSettings } from '../js/config.js';
 import { VirtualPrinter } from '../js/printer.js';
 import { makeTestCube, LESSONS } from '../js/sample-gcode.js';
 import { compileTemplate, renderTemplate } from '../js/template.js';
+import { parseSTL, parseOBJ, writeSTL, rotationMatrix, transformTris, centerTris } from '../js/mesh-io.js';
 
 let pass = 0, fail = 0;
 function test(name, fn) {
@@ -88,6 +89,23 @@ test('relative E (M83) and G92', () => {
   assert.equal(p.gcodePos()[3], 10);
   p.runLine('G92 E0');
   assert.equal(p.gcodePos()[3], 0);
+});
+
+test('STL binary round trip and ASCII STL', () => {
+  const tri = new Float32Array([0, 0, 0, 10, 0, 0, 0, 20, 0, 0, 0, 5, 10, 0, 5, 0, 20, 5]);
+  assert.deepEqual([...parseSTL(writeSTL(tri))], [...tri]);
+  const ascii = 'solid t\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid t\n';
+  assert.deepEqual([...parseSTL(new TextEncoder().encode(ascii).buffer)], [0, 0, 0, 1, 0, 0, 0, 1, 0]);
+});
+test('OBJ quad becomes two triangles', () => {
+  const t = parseOBJ('v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3 4\n');
+  assert.equal(t.length, 18);
+});
+test('rotate 90 deg about X turns a tall box on its side', () => {
+  const t = centerTris(new Float32Array([0, 0, 0, 10, 0, 0, 0, 20, 40, 0, 0, 0, 10, 20, 0, 0, 20, 40]));
+  const r = transformTris(t, [2, 2, 2], rotationMatrix(90, 0, 0));
+  const size = [0, 1, 2].map((k) => Math.round(r.max[k] - r.min[k]));
+  assert.deepEqual(size, [20, 80, 40]);
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);

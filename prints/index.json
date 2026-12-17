@@ -8,7 +8,8 @@
   "license": "CC BY-ND 4.0",
   "source": "https://www.3dbenchy.com/",
   "size": 3589487,
-  "lines": 151249
+  "lines": 151249,
+  "stl": "stl/benchy.stl.gz"
  },
  {
   "file": "calicat.gcode.gz",
@@ -19,7 +20,8 @@
   "license": "CC BY",
   "source": "https://www.thingiverse.com/thing:1545913",
   "size": 710772,
-  "lines": 30409
+  "lines": 30409,
+  "stl": "stl/calicat.stl.gz"
  },
  {
   "file": "spot.gcode.gz",
@@ -30,7 +32,8 @@
   "license": "CC0 1.0 (public domain)",
   "source": "https://www.cs.cmu.edu/~kmcrane/Projects/ModelRepository/",
   "size": 4788172,
-  "lines": 191978
+  "lines": 191978,
+  "stl": "stl/spot.stl.gz"
  },
  {
   "file": "bunny.gcode.gz",
@@ -41,7 +44,8 @@
   "license": "Free to use with credit",
   "source": "http://graphics.stanford.edu/data/3Dscanrep/",
   "size": 6190943,
-  "lines": 241405
+  "lines": 241405,
+  "stl": "stl/bunny.stl.gz"
  },
  {
   "file": "teapot.gcode.gz",
@@ -52,7 +56,8 @@
   "license": "Public domain",
   "source": "https://github.com/alecjacobson/common-3d-test-models",
   "size": 3442373,
-  "lines": 136680
+  "lines": 136680,
+  "stl": "stl/teapot.stl.gz"
  },
  {
   "file": "voron_cube.gcode.gz",
@@ -63,7 +68,8 @@
   "license": "GPL-3.0",
   "source": "https://github.com/VoronDesign/Voron-2",
   "size": 2533202,
-  "lines": 98119
+  "lines": 98119,
+  "stl": "stl/voron_cube.stl.gz"
  },
  {
   "file": "temptower.gcode.gz",
@@ -74,7 +80,8 @@
   "license": "AGPL-3.0",
   "source": "https://github.com/SoftFever/OrcaSlicer",
   "size": 2290233,
-  "lines": 98378
+  "lines": 98378,
+  "stl": "stl/temptower.stl.gz"
  },
  {
   "file": "ringing_tower.gcode.gz",
@@ -85,7 +92,8 @@
   "license": "GPL-3.0",
   "source": "https://www.klipper3d.org/Resonance_Compensation.html",
   "size": 701683,
-  "lines": 25415
+  "lines": 25415,
+  "stl": "stl/ringing_tower.stl.gz"
  },
  {
   "file": "stringhell.gcode.gz",
@@ -96,7 +104,8 @@
   "license": "AGPL-3.0",
   "source": "https://github.com/SoftFever/OrcaSlicer",
   "size": 846894,
-  "lines": 41700
+  "lines": 41700,
+  "stl": "stl/stringhell.stl.gz"
  },
  {
   "file": "tolerance.gcode.gz",
@@ -107,6 +116,7 @@
   "license": "AGPL-3.0",
   "source": "https://github.com/SoftFever/OrcaSlicer",
   "size": 1055187,
-  "lines": 44276
+  "lines": 44276,
+  "stl": "stl/tolerance.stl.gz"
  }
 ]
