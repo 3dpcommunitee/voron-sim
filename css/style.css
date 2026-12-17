@@ -270,3 +270,13 @@ select.wide { width: 100%; }
   .prep-view { order: -1; }
   .prep-view .plate-canvas { height: 56vh; min-height: 300px; }
 }
+.proc-group { margin: 12px 0 6px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .6px; color: #00ae42; font-weight: 600; }
+.proc-group:first-child { margin-top: 0; }
+.proc-grid { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; }
+.proc-grid label { font-size: 13px; color: var(--text); }
+.proc-input { display: flex; align-items: center; gap: 6px; }
+.proc-input input { width: 76px; }
+.proc-input select { width: 112px; }
+.proc-input .unit { width: 34px; color: var(--muted); font-size: 12px; }
+.slice-box { padding: 0 14px 12px; }
+.slice-box .warn, #slice-msg.warn { color: #ffb74d; }

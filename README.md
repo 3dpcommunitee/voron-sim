@@ -8,7 +8,8 @@ No install, no account, no server. Your files stay on your computer.
 ## What it does
 
 - **Dashboard** in the style of Klipper web interfaces (Mainsail-like): status, toolhead (Home all, Home X/Y/Z, QGL, jog arrows, extrude), temperatures with presets and a chart, macros as buttons, fan/speed/flow sliders, emergency stop.
-- **Prepare page (slicer, part 1)**: an OrcaSlicer-style plate. Add STL or OBJ files (or the 10 sample models), drag them on the bed, move, rotate, scale, lay flat, copy, arrange, and download the plate as one STL. Objects outside the 350 x 350 x 310 build volume turn orange. The plate is kept in this browser. Slicing comes next.
+- **Prepare page (slicer)**: an OrcaSlicer-style plate. Add STL or OBJ files (or the 10 sample models), drag them on the bed, move, rotate, scale, lay flat, copy, arrange, and download the plate as one STL. Objects outside the 350 x 350 x 310 build volume turn orange. The plate is kept in this browser.
+- **Slicer (runs in your browser)**: OrcaSlicer-style basics. Cuts the plate into layers, makes walls (inner first, outer last, seam at the back), top and bottom solid layers, sparse infill (grid, lines, triangles), skirt, purge line, retraction and fan. Settings: material (PLA, PETG, ABS, ASA), temperatures, layer height, line width, wall loops, top/bottom layers, infill, speeds. The G-code goes to My G-Code Files. Polygon math: Clipper (Boost license, vendor/CLIPPER-LICENSE.txt).
 - **3D printer model**: the toolhead (Stealthburner + Clockwork 2.5 + Revo hotend + X carriage) and the 350 bed plate are meshes made from the official Voron CAD files (see models/README.md). Frame, flying gantry, X/Y/Z endstops (light green when hit), purge bucket and brush are simple shapes. The status LEDs change color. The print shows as solid 3D lines.
 - **Playback** at real speed, with a speed slider from 1x to 1000x and a time slider.
 

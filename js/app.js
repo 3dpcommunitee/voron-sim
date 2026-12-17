@@ -839,7 +839,7 @@ try {
 setSpeedUI();
 text.value = loadStoredConfig();
 startPrinter(runCheck());
-try { prep = initPrepare({ size: bedSize, log: logLine }); } catch (e) { console.error('Prepare page failed', e); }
+try { prep = initPrepare({ size: bedSize, log: logLine, onSliced: (name, gcode) => addFile(name, gcode), openFiles: () => showPage('files') }); } catch (e) { console.error('Prepare page failed', e); }
 renderFiles();
 loadStoredFiles();
 loadSamples();

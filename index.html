@@ -252,10 +252,8 @@
             </div>
           </div>
           <div class="card gap-top">
-            <div class="card-head"><svg><use href="#i-tune"/></svg>Process</div>
-            <div class="card-body" id="prep-process">
-              <p class="muted">Slicer settings (layer height, walls, infill, top and bottom layers) come in the next update.</p>
-            </div>
+            <div class="card-head"><svg><use href="#i-tune"/></svg>Process<span class="spacer"></span><button class="btn small ghost" id="proc-reset">Defaults</button></div>
+            <div class="card-body" id="prep-process"></div>
           </div>
         </div>
         <div class="card prep-view">
@@ -263,10 +261,19 @@
             <button class="btn small" id="prep-arrange">Arrange</button>
             <button class="btn small" id="prep-dl">Download STL</button>
             <button class="btn small" id="prep-clear">Clear plate</button>
-            <button class="btn small primary" id="prep-slice" disabled title="Comes in the next update">Slice plate</button>
+            <button class="btn small primary" id="prep-slice" disabled>Slice plate</button>
           </div>
           <div class="canvas plate-canvas"><canvas id="plate-view"></canvas></div>
           <div class="prep-status" id="prep-status"></div>
+          <div class="slice-box" id="slice-box" hidden>
+            <div class="pbar slim"><div id="slice-bar"></div></div>
+            <div id="slice-msg" class="muted"></div>
+            <dl class="stats" id="slice-stats"></dl>
+            <div class="tf-buttons" id="slice-actions" hidden>
+              <button class="btn small primary" id="slice-files">Open in G-code Files</button>
+              <button class="btn small" id="slice-dl">Download G-code</button>
+            </div>
+          </div>
         </div>
       </div>
     </section>

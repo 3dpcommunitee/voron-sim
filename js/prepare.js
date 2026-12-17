@@ -3,6 +3,8 @@
 import * as THREE from '../vendor/three.bundle.min.js';
 import { parseMesh, writeSTL, rotationMatrix, transformTris, centerTris } from './mesh-io.js';
 import { loadVsm } from './model-loader.js';
+import { DEFAULTS, MATERIALS, FIELDS } from './slicer/settings.js';
+import { fmtTime } from './slicer/slicer.js';
 
 const $ = (id) => document.getElementById(id);
 const DB_NAME = 'voronsim-plate';
@@ -50,7 +52,7 @@ export class Plate {
 
   onChange(fn) { this.listeners.push(fn); }
   changed(save = true) {
-    for (const f of this.listeners) f();
+    for (const f of this.listeners) f(save);
     if (save) this.scheduleSave();
     this.render();
   }
@@ -407,8 +409,10 @@ export class Plate {
 }
 
 // ---------------------------------------------------------------- page UI
-export function initPrepare({ size, log }) {
+export function initPrepare({ size, log, onSliced, openFiles }) {
   const plate = new Plate($('plate-view'), size);
+  let slicing = false;
+  let lastResult = null;
   const list = $('prep-objects');
   const num = (v, d = 1) => (Math.round(v * 10 ** d) / 10 ** d);
 
@@ -456,6 +460,8 @@ export function initPrepare({ size, log }) {
     st.classList.toggle('warn', out > 0);
     $('prep-bedsize').textContent = `${plate.size[0]} × ${plate.size[1]} × ${plate.size[2]} mm`;
     for (const id of ['prep-arrange', 'prep-dl', 'prep-clear']) $(id).disabled = !plate.objects.length;
+    $('prep-slice').disabled = !plate.objects.length || out > 0 || slicing;
+    $('prep-slice').title = out ? 'Some objects are outside the build volume' : '';
   }
 
   plate.onChange(() => { renderList(); renderForm(); renderStatus(); });
@@ -540,6 +546,142 @@ export function initPrepare({ size, log }) {
     sel.disabled = false;
     sel.value = '';
   });
+
+  // ---------------------------------------------------------------- Process settings
+  const SKEY = 'voronsim.slicer';
+  let settings = { ...DEFAULTS };
+  try { Object.assign(settings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch { /* ignore */ }
+  const saveSettings = () => { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch { /* ignore */ } };
+  function buildProcess() {
+    const box = $('prep-process');
+    box.textContent = '';
+    let group = null, grid = null;
+    for (const f of FIELDS) {
+      if (f.group !== group) {
+        group = f.group;
+        const h = document.createElement('div');
+        h.className = 'proc-group';
+        h.textContent = group;
+        grid = document.createElement('div');
+        grid.className = 'proc-grid';
+        box.append(h, grid);
+      }
+      const lab = document.createElement('label');
+      lab.textContent = f.label;
+      if (f.help) lab.title = f.help;
+      let input;
+      if (f.type === 'select') {
+        input = document.createElement('select');
+        for (const o of f.options) { const op = document.createElement('option'); op.value = op.textContent = o; input.appendChild(op); }
+      } else {
+        input = document.createElement('input');
+        input.type = 'number';
+        Object.assign(input, { min: f.min, max: f.max, step: f.step });
+      }
+      input.id = 'proc-' + f.key;
+      input.value = settings[f.key];
+      input.addEventListener('change', () => {
+        let v = f.type === 'select' ? input.value : parseFloat(input.value);
+        if (f.type !== 'select') {
+          if (isNaN(v)) v = DEFAULTS[f.key];
+          v = Math.min(f.max, Math.max(f.min, v));
+          input.value = v;
+        }
+        settings[f.key] = v;
+        if (f.key === 'material') {
+          Object.assign(settings, MATERIALS[v]);
+          for (const k of Object.keys(MATERIALS[v])) { const el = $('proc-' + k); if (el) el.value = settings[k]; }
+        }
+        saveSettings();
+      });
+      const unit = document.createElement('span');
+      unit.className = 'unit';
+      unit.textContent = f.unit || '';
+      const wrap = document.createElement('span');
+      wrap.className = 'proc-input';
+      wrap.append(input, unit);
+      grid.append(lab, wrap);
+    }
+  }
+  buildProcess();
+  $('proc-reset').addEventListener('click', () => { settings = { ...DEFAULTS }; saveSettings(); buildProcess(); });
+
+  // ---------------------------------------------------------------- slicing
+  function runSlice(tris, opts) {
+    return new Promise((resolve, reject) => {
+      let worker;
+      try { worker = new Worker(new URL('./slicer/worker.js', import.meta.url), { type: 'module' }); } catch { worker = null; }
+      const onMsg = (d) => {
+        if (d.progress !== undefined) { $('slice-bar').style.width = (d.progress * 100).toFixed(0) + '%'; $('slice-msg').textContent = d.msg; }
+        if (d.error) { worker?.terminate(); reject(new Error(d.error)); }
+        if (d.done) { worker?.terminate(); resolve(d); }
+      };
+      if (worker) {
+        worker.onmessage = (e) => onMsg(e.data);
+        worker.onerror = async (e) => {
+          // module workers not supported: slice on the page instead
+          e.preventDefault?.();
+          worker.terminate();
+          try {
+            const { slice } = await import('./slicer/slicer.js');
+            const r = slice(tris, opts, (p, msg) => onMsg({ progress: p, msg }));
+            resolve({ done: true, ...r });
+          } catch (err) { reject(err); }
+        };
+        worker.postMessage({ tris, settings: opts });
+      } else {
+        import('./slicer/slicer.js').then(({ slice }) => resolve({ done: true, ...slice(tris, opts, () => {}) })).catch(reject);
+      }
+    });
+  }
+  $('prep-slice').addEventListener('click', async () => {
+    if (slicing || !plate.objects.length) return;
+    slicing = true;
+    renderStatus();
+    $('slice-box').hidden = false;
+    $('slice-actions').hidden = true;
+    $('slice-stats').textContent = '';
+    $('slice-bar').style.width = '0%';
+    $('slice-msg').textContent = 'Starting…';
+    $('slice-msg').classList.remove('warn');
+    const names = plate.objects.map(o => o.name);
+    const opts = { ...settings, bedSize: plate.size, objectNames: names.join(', ') };
+    try {
+      const r = await runSlice(plate.worldTriangles(), opts);
+      const base = (names.length === 1 ? names[0] : `plate_${names.length}_objects`).replace(/[^\w.-]+/g, '_');
+      const name = `${base}_${settings.material}_${settings.layerHeight}mm.gcode`;
+      lastResult = { name, gcode: r.gcode, stats: r.stats };
+      const st = r.stats;
+      $('slice-msg').textContent = `Sliced in ${(st.sliceMs / 1000).toFixed(1)} s. Saved as "${name}" in G-code Files.`;
+      const dl = $('slice-stats');
+      for (const [k, v] of [['Layers', st.layers], ['Height', st.height.toFixed(2) + ' mm'],
+        ['Filament', `${(st.filamentMm / 1000).toFixed(2)} m · ${st.grams.toFixed(1)} g`],
+        ['Move time', fmtTime(st.estSeconds) + ' (no heating, homing, or acceleration)'], ['G-code lines', st.lines.toLocaleString()]]) {
+        const dt = document.createElement('dt'); dt.textContent = k;
+        const dd = document.createElement('dd'); dd.textContent = v;
+        dl.append(dt, dd);
+      }
+      $('slice-actions').hidden = false;
+      onSliced?.(name, r.gcode);
+      log?.(`Prepare: sliced ${names.join(', ')}: ${st.layers} layers, ${(st.filamentMm / 1000).toFixed(2)} m filament`);
+    } catch (e) {
+      $('slice-msg').textContent = 'Slicing failed: ' + e.message;
+      $('slice-msg').classList.add('warn');
+    }
+    slicing = false;
+    renderStatus();
+  });
+  $('slice-files').addEventListener('click', () => openFiles?.());
+  $('slice-dl').addEventListener('click', () => {
+    if (!lastResult) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([lastResult.gcode], { type: 'text/plain' }));
+    a.download = lastResult.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  });
+  // the plate changed: the old slice result is out of date
+  plate.onChange((saved) => { if (saved && lastResult && !slicing) { lastResult = null; $('slice-box').hidden = true; } });
 
   plate.restore().then(() => plate.changed(false));
   renderStatus();

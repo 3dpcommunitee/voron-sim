@@ -5,6 +5,7 @@ import { checkConfig, printerSettings } from '../js/config.js';
 import { VirtualPrinter } from '../js/printer.js';
 import { makeTestCube, LESSONS } from '../js/sample-gcode.js';
 import { compileTemplate, renderTemplate } from '../js/template.js';
+import { slice, _internal as SL } from '../js/slicer/slicer.js';
 import { parseSTL, parseOBJ, writeSTL, rotationMatrix, transformTris, centerTris } from '../js/mesh-io.js';
 
 let pass = 0, fail = 0;
@@ -106,6 +107,30 @@ test('rotate 90 deg about X turns a tall box on its side', () => {
   const r = transformTris(t, [2, 2, 2], rotationMatrix(90, 0, 0));
   const size = [0, 1, 2].map((k) => Math.round(r.max[k] - r.min[k]));
   assert.deepEqual(size, [20, 80, 40]);
+});
+
+// a closed box as triangles (x0..x1, y0..y1, 0..h)
+function boxTris(x0, y0, x1, y1, h) {
+  const v = [[x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0], [x0, y0, h], [x1, y0, h], [x1, y1, h], [x0, y1, h]];
+  const f = [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]];
+  return new Float32Array(f.flatMap((t) => t.flatMap((i) => v[i])));
+}
+test('slicer: 20 mm cube gives 100 layers and a square outline', () => {
+  const out = SL.sliceMesh(boxTris(165, 165, 185, 185, 20), [0.125, 10]);
+  assert.equal(out[0].length, 1);
+  assert.ok(Math.abs(SL.area(out[1]) - 400) < 0.01);
+  const r = slice(boxTris(165, 165, 185, 185, 20), {});
+  assert.equal(r.stats.layers, 100);
+  assert.ok(r.gcode.includes(';TYPE:Outer wall') && r.gcode.includes(';TYPE:Sparse infill') && r.gcode.includes(';TYPE:Top surface'));
+});
+test('slicer: G-code from the slicer runs in the virtual printer without errors', () => {
+  const r = slice(boxTris(160, 160, 190, 180, 6), { infillDensity: 20 });
+  const p = newPrinter();
+  for (const line of r.gcode.split('\n')) p.runLine(line);
+  assert.ok(p.time > 60);
+});
+test('slicer: object outside the bed is refused', () => {
+  assert.throws(() => slice(boxTris(340, 10, 360, 30, 5), {}), /outside the build volume/);
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);
