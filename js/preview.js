@@ -3,10 +3,11 @@
 // "Print" sends the job to the Device tab.
 import { Viewer } from './viewer.js';
 import { FEATURES, lineFeatures, segmentFeatures } from './features.js';
+import { checkWithRealKlipper } from './real-ui.js';
 
 const $ = (id) => document.getElementById(id);
 
-export function initPreview({ makePrinter, onPrint, fmtTime }) {
+export function initPreview({ makePrinter, onPrint, fmtTime, getConfig }) {
   let viewer = null;
   let job = null; // { name, gcode, file, printer, feats, error }
   const hidden = new Set();
@@ -102,6 +103,8 @@ export function initPreview({ makePrinter, onPrint, fmtTime }) {
     $('pv-error').hidden = true;
     $('pv-print').disabled = true;
     $('pv-export').disabled = false;
+    $('pv-real').disabled = false;
+    $('pv-real-out').hidden = true;
     $('pv-pbar').hidden = false;
     stats([['Status', 'Running the G-code in the virtual printer…']]);
     $('pv-legend').textContent = '';
@@ -164,6 +167,9 @@ export function initPreview({ makePrinter, onPrint, fmtTime }) {
   $('pv-color').addEventListener('change', (e) => { ensureViewer().colorMode = e.target.value; draw(); });
   $('pv-focus').addEventListener('click', focusJob);
   $('pv-print').addEventListener('click', () => { if (job && !job.error) onPrint(job); });
+  $('pv-real').addEventListener('click', () => {
+    if (job) checkWithRealKlipper($('pv-real-out'), $('pv-real'), getConfig(), job.gcode, job.name);
+  });
   $('pv-export').addEventListener('click', () => {
     if (!job) return;
     const a = document.createElement('a');

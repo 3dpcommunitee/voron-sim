@@ -297,7 +297,9 @@
               <div class="tf-buttons">
                 <button class="btn primary" id="pv-print" disabled><svg><use href="#i-play"/></svg>Print</button>
                 <button class="btn small" id="pv-export" disabled>Export G-code</button>
+                <button class="btn small" id="pv-real" disabled title="Run this G-code in the real Klipper host software (in your browser)">Check with real Klipper</button>
               </div>
+              <div class="real-out" id="pv-real-out" hidden></div>
               <p class="muted">"Print" sends the G-code to the Device tab (the simulated Voron) and starts it, like Orca sends a job to a printer.</p>
             </div>
           </div>
@@ -385,6 +387,7 @@
         <div class="card-body fill">
           <div class="toolbar">
             <button id="cfg-restart" class="btn primary" title="Load this config into the virtual printer (like SAVE &amp; RESTART in Mainsail)">Save &amp; restart</button>
+            <button id="cfg-real" class="btn" title="Start the real Klipper host software (in your browser) with this printer.cfg">Check with real Klipper</button>
             <button id="cfg-reset" class="btn" title="Put back the stock Voron 2.4 350 config">Stock config</button>
             <label class="btn filebtn">Open file<input type="file" id="cfg-open" accept=".cfg,.txt,text/plain"></label>
             <button id="cfg-download" class="btn">Download</button>
@@ -394,6 +397,7 @@
             <textarea id="cfg-text" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="printer.cfg text"></textarea>
           </div>
           <ul class="problems" id="cfg-problems" aria-label="Problems in printer.cfg"></ul>
+          <div class="real-out" id="cfg-real-out" hidden></div>
         </div>
       </div>
     </section>

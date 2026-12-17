@@ -1,0 +1,22 @@
+--- /home/user/klipper/klippy/chelper/pyhelper.c	2026-12-17 23:26:57.419204129 +0000
++++ pyhelper.c	2026-12-17 23:28:56.801122277 +0000
+@@ -10,7 +10,9 @@
+ #include <stdio.h> // fprintf
+ #include <string.h> // strerror
+ #include <time.h> // struct timespec
++#ifndef __EMSCRIPTEN__
+ #include <sys/prctl.h>  // prctl
++#endif
+ #include "compiler.h" // __visible
+ #include "pyhelper.h" // get_monotonic
+ 
+@@ -98,5 +100,9 @@
+ int __visible
+ set_thread_name(char name[16])
+ {
++#ifdef __EMSCRIPTEN__
++    return 0;
++#else
+     return prctl(PR_SET_NAME, name);
++#endif
+ }

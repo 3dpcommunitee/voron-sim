@@ -11,6 +11,7 @@ No install, no account, no server. Your files stay on your computer.
 - **Prepare page (slicer)**: an OrcaSlicer-style plate. Add STL or OBJ files (or the 10 sample models), drag them on the bed, move, rotate, scale, lay flat, copy, arrange, and download the plate as one STL. Objects outside the 350 x 350 x 310 build volume turn orange. The plate is kept in this browser.
 - **Slicer (runs in your browser)**: OrcaSlicer-style basics. Cuts the plate into layers, makes walls (inner first, outer last, seam at the back), top and bottom solid layers, sparse infill (grid, lines, triangles), skirt, purge line, retraction and fan. Settings: material (PLA, PETG, ABS, ASA), temperatures, layer height, line width, wall loops, top/bottom layers, infill, speeds. The G-code goes to My G-Code Files and opens in Preview.
 - **More slicer settings**: supports (normal, threshold angle, on build plate only, interface layers), brim, ironing, gyroid infill, seam position (back, nearest, random), wall order (inner-outer or outer-inner), Z hop.
+- **Real Klipper in the browser**: "Check with real Klipper" (Machine page and Preview page) runs the real Klipper host code (Python, via Pyodide/WebAssembly, in a Web Worker) in batch mode with your printer.cfg and G-code. You get the exact Klipper messages (config errors, "Move out of range", ...) and Klipper's print time. The first run downloads about 14 MB, later runs start at once. See klipper-web/README.md.
 - **Preview page**: the sliced G-code is run in the virtual printer, then shown layer by layer and colored by line type (outer wall, inner wall, infill, top, bottom, skirt...) with the time for each type, like OrcaSlicer. "Print" sends it to the Device tab (the dashboard) and starts it. The dashboard 3D view also has "Color: line type". Polygon math: Clipper (Boost license, vendor/CLIPPER-LICENSE.txt).
 - **3D printer model**: the toolhead (Stealthburner + Clockwork 2.5 + Revo hotend + X carriage) and the 350 bed plate are meshes made from the official Voron CAD files (see models/README.md). Frame, flying gantry, X/Y/Z endstops (light green when hit), purge bucket and brush are simple shapes. The status LEDs change color. The print shows as solid 3D lines.
 - **Playback** at real speed, with a speed slider from 1x to 1000x and a time slider.
@@ -33,7 +34,7 @@ No install, no account, no server. Your files stay on your computer.
 | Macros (Jinja templates) | Safe subset of Jinja (no `eval`) |
 | Print time | Estimate. No look-ahead, so it is a little high |
 | Heaters, probe, QGL | Simple models |
-| Real Klipper code in the browser | Planned (Pyodide / WebAssembly) |
+| Real Klipper code in the browser | Done for checks: "Check with real Klipper" runs real klippy (batch mode) in WebAssembly. The live Dashboard still uses the JS simulator |
 
 ## Run it on your computer
 

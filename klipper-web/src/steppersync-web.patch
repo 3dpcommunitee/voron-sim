@@ -1,0 +1,52 @@
+--- /home/user/klipper/klippy/chelper/steppersync.c	2026-12-17 23:26:57.419204129 +0000
++++ steppersync.c	2026-12-17 23:32:31.370632048 +0000
+@@ -136,6 +136,16 @@
+ {
+     if (!se->sc || !se->sk)
+         return;
++#ifdef __EMSCRIPTEN__
++    // Browser: no threads, generate the steps now
++    se->bg_gen_steps_time = gen_steps_time;
++    se->bg_flush_clock = flush_clock;
++    se->bg_clear_history_clock = clear_history_clock;
++    se->bg_result = se_generate_steps(se);
++    if (se->bg_result)
++        errorf("Error in syncemitter '%s' step generation", se->name);
++    return;
++#endif
+     pthread_mutex_lock(&se->lock);
+     while (se->have_work)
+         pthread_cond_wait(&se->cond, &se->lock);
+@@ -153,6 +163,9 @@
+ {
+     if (!se->sc || !se->sk)
+         return 0;
++#ifdef __EMSCRIPTEN__
++    return se->bg_result;
++#endif
+     pthread_mutex_lock(&se->lock);
+     while (se->have_work)
+         pthread_cond_wait(&se->cond, &se->lock);
+@@ -173,6 +186,9 @@
+     if (!alloc_stepcompress)
+         return se;
+     se->sc = stepcompress_alloc(&se->msg_queue);
++#ifdef __EMSCRIPTEN__
++    return se;
++#endif
+     int ret = pthread_mutex_init(&se->lock, NULL);
+     if (ret)
+         goto fail;
+@@ -194,6 +210,12 @@
+ {
+     if (!se)
+         return;
++#ifdef __EMSCRIPTEN__
++    if (se->sc) {
++        stepcompress_free(se->sc);
++        se->sc = NULL;
++    }
++#endif
+     if (se->sc) {
+         pthread_mutex_lock(&se->lock);
+         while (se->have_work)

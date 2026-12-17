@@ -157,5 +157,33 @@ test('line types from Orca, Prusa and Cura comments', () => {
   assert.deepEqual([f[2], f[4]], [2, 6]);
 });
 
+// Real Klipper (Pyodide, WebAssembly) in Node. Skip with NO_KLIPPER=1.
+if (!process.env.NO_KLIPPER) {
+  try {
+    const { loadPyodide } = await import('../vendor/pyodide/pyodide.mjs');
+    const { readFileSync } = await import('node:fs');
+    const root = new URL('..', import.meta.url).pathname;
+    const py = await loadPyodide({ indexURL: root + 'vendor/pyodide/' });
+    await py.loadPackage(['cffi', 'jinja2'], { messageCallback: () => {} });
+    py.unpackArchive(new Uint8Array(readFileSync(root + 'klipper-web/klippy.zip')), 'zip', { extractDir: '/' });
+    py.FS.writeFile('/mcu.dict', new Uint8Array(readFileSync(root + 'klipper-web/mcu-octopus-f446.dict')));
+    py.runPython("import sys; sys.path.insert(0, '/klippy'); sys.dont_write_bytecode = True");
+    const run = (cfg, gc) => { py.globals.set('CFG', cfg); py.globals.set('GC', gc); return JSON.parse(py.runPython('import json, webrun\njson.dumps(webrun.run(CFG, GC, "/mcu.dict"))')); };
+    test('real Klipper: stock config starts, homes, and stops on a move out of range', () => {
+      const r = run(DEFAULT_CONFIG, 'G28\nG1 X100 Y100 Z10 F6000\nM114\nG1 X400\n');
+      assert.equal(r.state, 'ready');
+      assert.ok(r.responses.includes('X:100.000 Y:100.000 Z:10.000 E:0.000'));
+      assert.ok(r.responses.some((m) => m.startsWith('!! Move out of range: 400.000')));
+    });
+    test('real Klipper: config error has the Klipper message', () => {
+      const r = run(DEFAULT_CONFIG.replace('[fan]', '[fan]\nspeed: 1'), 'M114\n');
+      assert.equal(r.state, 'error');
+      assert.ok(r.state_message.includes("Option 'speed' is not valid in section 'fan'"));
+    });
+  } catch (e) {
+    fail++; console.log('FAIL real Klipper could not start', '\n     ', e.message);
+  }
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

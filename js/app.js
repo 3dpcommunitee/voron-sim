@@ -8,6 +8,7 @@ import { COMMANDS, resolveAlias, macroLabel } from './commands.js';
 import { initPrepare } from './prepare.js';
 import { initPreview } from './preview.js';
 import { lineFeatures, segmentFeatures } from './features.js';
+import { checkWithRealKlipper } from './real-ui.js';
 
 const $ = (id) => document.getElementById(id);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
@@ -842,6 +843,9 @@ async function printFile(file) {
   refreshAll();
 }
 
+// ================================================================ real Klipper (Pyodide)
+$('cfg-real').addEventListener('click', () => checkWithRealKlipper($('cfg-real-out'), $('cfg-real'), text.value, 'G28\nM114\n', 'printer.cfg (start, then G28 and M114)'));
+
 // ================================================================ start
 try {
   viewer = new Viewer($('viewer'));
@@ -859,6 +863,7 @@ try {
     makePrinter: () => { const c = runCheckQuiet(); return c ? new VirtualPrinter(c, { log: () => {} }) : null; },
     onPrint: (job) => printFile(job.file || addFile(job.name, job.gcode)),
     fmtTime,
+    getConfig: () => text.value,
   });
   if (lastSettings) preview.configure(lastSettings);
 } catch (e) { console.error('Preview page failed', e); }
