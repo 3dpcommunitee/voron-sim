@@ -696,6 +696,7 @@ export function printerSettings(sections) {
       macros.set(name.slice(12).trim().toUpperCase(), {
         gcode: sec.options.get('gcode').value,
         rename: (str(name, 'rename_existing', '') || '').toUpperCase(),
+        description: str(name, 'description', ''),
         vars,
         line: sec.options.get('gcode').line,
       });
@@ -708,6 +709,11 @@ export function printerSettings(sections) {
     max: [g('stepper_x', 'position_max', 350), g('stepper_y', 'position_max', 350), g('stepper_z', 'position_max', 310)],
     endstop: [g('stepper_x', 'position_endstop', 350), g('stepper_y', 'position_endstop', 350), g('stepper_z', 'position_endstop', 0)],
     homingSpeed: [g('stepper_x', 'homing_speed', 5), g('stepper_y', 'homing_speed', 5), g('stepper_z', 'homing_speed', 5)],
+    secondHomingSpeed: ['x', 'y', 'z'].map((a) => g(`stepper_${a}`, 'second_homing_speed', g(`stepper_${a}`, 'homing_speed', 5) / 2)),
+    homingRetract: ['x', 'y', 'z'].map((a) => g(`stepper_${a}`, 'homing_retract_dist', 5)),
+    probeSpeed: g('probe', 'speed', 5),
+    probeSamples: g('probe', 'samples', 1),
+    probeRetract: g('probe', 'sample_retract_dist', 2),
     maxVelocity: g('printer', 'max_velocity', 300),
     maxAccel: g('printer', 'max_accel', 3000),
     maxZVelocity: g('printer', 'max_z_velocity', g('printer', 'max_velocity', 300)),

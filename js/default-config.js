@@ -272,11 +272,13 @@ max_adjust: 10
 #####################################################################
 
 [gcode_macro PARK]
+description: Move the toolhead to the center, 30 mm above the bed
 gcode:
     {% set th = printer.toolhead %}
     G0 X{th.axis_maximum.x//2} Y{th.axis_maximum.y//2} Z30
 
 [gcode_macro G32]
+description: Home, level the gantry (QGL), home again, then park
 gcode:
     SAVE_GCODE_STATE NAME=STATE_G32
     G90
@@ -286,13 +288,41 @@ gcode:
     PARK
     RESTORE_GCODE_STATE NAME=STATE_G32
 
+[gcode_macro CLEAN_NOZZLE]
+description: Wipe the nozzle on the brush behind the bed (purge bucket)
+variable_bucket_x: 45
+variable_brush_start: 80
+variable_brush_end: 120
+variable_brush_y: 350
+variable_brush_z: 1
+variable_wipes: 3
+gcode:
+    {% if "xyz" not in printer.toolhead.homed_axes %}
+        G28
+    {% endif %}
+    SAVE_GCODE_STATE NAME=CLEAN_NOZZLE
+    G90
+    G1 Z10 F3000
+    G1 X{bucket_x} Y{brush_y} F18000
+    G1 Z{brush_z} F1500
+    {% for wipe in range(wipes) %}
+        G1 X{brush_end} F9000
+        G1 X{brush_start} F9000
+    {% endfor %}
+    G1 X{bucket_x} F18000
+    G1 Z10 F3000
+    RESTORE_GCODE_STATE NAME=CLEAN_NOZZLE
+
 [gcode_macro PRINT_START]
+description: Start of every print: home, level, clean the nozzle
 gcode:
     G32                            ; home all axes
+    CLEAN_NOZZLE                   ; wipe nozzle on the brush
     G90                            ; absolute positioning
     G1 Z20 F3000                   ; move nozzle away from bed
 
 [gcode_macro PRINT_END]
+description: End of every print: retract, heaters off, park at the rear
 gcode:
     {% set th = printer.toolhead %}
     {% set x_safe = th.position.x + 20 * (1 if th.axis_maximum.x - th.position.x > 20 else -1) %}

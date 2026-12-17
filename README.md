@@ -7,6 +7,10 @@ No install, no account, no server. Your files stay on your computer.
 
 ## What it does
 
+- **Dashboard** in the style of Klipper web interfaces (Mainsail-like): status, toolhead (Home all, Home X/Y/Z, QGL, jog arrows, extrude), temperatures with presets and a chart, macros as buttons, fan/speed/flow sliders, emergency stop.
+- **3D printer model**: frame, fixed bed, flying gantry, X/Y/Z endstops (light green when hit), purge bucket and brush, Stealthburner-style toolhead with status LED. The print shows as solid 3D lines.
+- **Playback** at real speed, with a speed slider from 1x to 1000x and a time slider.
+
 - **printer.cfg editor** with a checker. It shows errors and warnings as you type, with the same error text that Klipper gives. Click an error to go to the line.
 - **Console**. Send G-code (`G28`, `QUAD_GANTRY_LEVEL`, `G1 X100 F6000`, `M109 S240` ...). Your `[gcode_macro]` macros run too (Jinja templates are supported).
 - **G-code file runner**. Open a sliced file, or make a test cube. It runs in the virtual printer, stops at the first error (like Klipper), and gives print time and filament used.

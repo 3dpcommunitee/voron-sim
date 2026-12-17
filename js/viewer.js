@@ -1,11 +1,14 @@
-// 3D view of the printer volume and the toolhead path (three.js).
+// 3D view: printer model, printed lines (as solid 3D lines with light and shade), and playback.
 import * as THREE from '../vendor/three.bundle.min.js';
+import { PrinterModel } from './printer-model.js';
 
-const COLORS = {
-  travel: new THREE.Color(0x7a8597),
-  home: new THREE.Color(0xff9f1c),
-  probe: new THREE.Color(0xe040fb),
+const OTHER_COLORS = {
+  travel: new THREE.Color(0x8a94a6),
+  home: new THREE.Color(0x3d8bff),
+  probe: new THREE.Color(0xc04dff),
 };
+const LED = { idle: 0xf2f2f2, home: 0x2f7bff, probe: 0xb44dff, extrude: 0xffffff, travel: 0xffffff, wait: 0xff5a1f };
+const MAX_SOLID = 600000; // above this many extrusion moves, draw thin lines (faster)
 
 export class Viewer {
   constructor(container) {
@@ -14,77 +17,85 @@ export class Viewer {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     container.appendChild(this.renderer.domElement);
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x14171c);
-    this.camera = new THREE.PerspectiveCamera(45, 1, 1, 5000);
+    this.scene.background = new THREE.Color(0x121212);
+    this.camera = new THREE.PerspectiveCamera(40, 1, 1, 8000);
     this.camera.up.set(0, 0, 1);
     this.controls = new THREE.OrbitControls(this.camera, this.renderer.domElement);
     this.controls.addEventListener('change', () => this.render());
+    this.scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x202020, 1.6));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+    sun.position.set(-300, -500, 900);
+    this.scene.add(sun);
+    const fill = new THREE.DirectionalLight(0xffffff, 0.6);
+    fill.position.set(600, 400, 300);
+    this.scene.add(fill);
+
     this.showTravel = true;
     this.colorMode = 'layer';
     this.size = [350, 350, 310];
-    this.buildVolume();
-    this.extrudeLines = null;
-    this.otherLines = null;
-    this.toolhead = new THREE.Mesh(
-      new THREE.ConeGeometry(4, 12, 16),
-      new THREE.MeshBasicMaterial({ color: 0xff3b30 }),
-    );
-    this.toolhead.rotation.x = -Math.PI / 2; // point down (-Z)
-    this.toolhead.geometry.translate(0, 6, 0);
-    this.scene.add(this.toolhead);
+    this.model = new PrinterModel(this.size);
+    this.scene.add(this.model.root);
+    this.buildGrid();
+    this.n = 0;
+    this.playing = false;
+    this.speed = 10;
+    this.time = 0;
+    this.onTick = null;
+    this.endstopsAt = [350, 350, -0.5];
+    this.zPinXY = [233, 350];
     this.resetCamera();
     new ResizeObserver(() => this.resize()).observe(container);
     this.resize();
   }
 
-  buildVolume() {
-    if (this.volume) this.scene.remove(this.volume);
-    const [X, Y, Z] = this.size;
-    const g = new THREE.Group();
-    const bed = new THREE.Mesh(new THREE.PlaneGeometry(X, Y), new THREE.MeshBasicMaterial({ color: 0x23272f }));
-    bed.position.set(X / 2, Y / 2, -0.05);
-    g.add(bed);
-    const grid = [];
-    for (let v = 0; v <= X; v += 50) grid.push(v, 0, 0, v, Y, 0);
-    for (let v = 0; v <= Y; v += 50) grid.push(0, v, 0, X, v, 0);
-    const gg = new THREE.BufferGeometry();
-    gg.setAttribute('position', new THREE.Float32BufferAttribute(grid, 3));
-    g.add(new THREE.LineSegments(gg, new THREE.LineBasicMaterial({ color: 0x39404c })));
-    const box = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.BoxGeometry(X, Y, Z)),
-      new THREE.LineBasicMaterial({ color: 0x4a5568 }),
-    );
-    box.position.set(X / 2, Y / 2, Z / 2);
-    g.add(box);
-    // axis marks at the origin: red X, green Y, blue Z
-    const ax = new THREE.BufferGeometry();
-    ax.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 40, 0, 0, 0, 0, 0, 0, 40, 0, 0, 0, 0, 0, 0, 40], 3));
-    ax.setAttribute('color', new THREE.Float32BufferAttribute([1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0.3, 0.5, 1, 0.3, 0.5, 1], 3));
-    g.add(new THREE.LineSegments(ax, new THREE.LineBasicMaterial({ vertexColors: true })));
-    this.volume = g;
-    this.scene.add(g);
+  buildGrid() {
+    if (this.grid) this.scene.remove(this.grid);
+    const [X, Y] = this.size;
+    const pts = [];
+    for (let v = 0; v <= X; v += 50) pts.push(v, 0, 0.02, v, Y - 8, 0.02);
+    for (let v = 0; v <= Y - 8; v += 50) pts.push(0, v, 0.02, X, v, 0.02);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    this.grid = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x6b5530, transparent: true, opacity: 0.5 }));
+    this.scene.add(this.grid);
   }
 
-  setVolume(x, y, z) {
-    if (x === this.size[0] && y === this.size[1] && z === this.size[2]) return;
-    this.size = [x, y, z];
-    this.buildVolume();
+  // Use the values from printer.cfg (size, endstop places, brush)
+  configure(s) {
+    const size = [s.max[0], s.max[1], s.max[2]];
+    if (size.join() !== this.size.join()) {
+      this.size = size;
+      this.scene.remove(this.model.root);
+      this.model = new PrinterModel(size);
+      this.scene.add(this.model.root);
+      this.buildGrid();
+    }
+    this.endstopsAt = s.endstop.slice();
+    if (s.safeZHome) { this.zPinXY = s.safeZHome.slice(); this.model.setZEndstopXY(...s.safeZHome); }
+    this.model.setZEndstopTop(s.endstop[2]);
+    const cn = s.macros && s.macros.get('CLEAN_NOZZLE');
+    if (cn) {
+      const v = (k, d) => (cn.vars[k] !== undefined && !Number.isNaN(Number(cn.vars[k])) ? Number(cn.vars[k]) : d);
+      this.model.setCleanArea(v('bucket_x', 45), v('brush_start', 80), v('brush_end', 120), v('brush_y', size[1]), v('brush_z', 1));
+    }
     this.render();
   }
 
+  setModelVisible(v) { this.model.root.visible = v; this.render(); }
+
   resetCamera() {
     const [X, Y, Z] = this.size;
-    this.camera.position.set(X * 0.5, -Y * 1.25, Z * 1.6);
-    this.controls.target.set(X / 2, Y / 2, Z * 0.15);
+    this.camera.position.set(X * 0.5 + 250, -Y * 1.6, Z * 1.9);
+    this.controls.target.set(X / 2, Y / 2, Z * 0.25);
     this.controls.update();
     this.render();
   }
 
   focus(minV, maxV) {
     const c = minV.map((v, i) => (v + maxV[i]) / 2);
-    const r = Math.max(30, ...maxV.map((v, i) => v - minV[i]));
+    const r = Math.max(40, ...maxV.map((v, i) => v - minV[i]));
     this.controls.target.set(c[0], c[1], c[2]);
-    this.camera.position.set(c[0] + r * 0.8, c[1] - r * 1.6, c[2] + r * 1.4);
+    this.camera.position.set(c[0] + r * 1.2, c[1] - r * 2.4, c[2] + r * 1.8);
     this.controls.update();
     this.render();
   }
@@ -99,78 +110,185 @@ export class Viewer {
     this.render();
   }
 
-  // segments: flat [x0,y0,z0,x1,y1,z1,...]; info: [{type, speed}]
-  setPath(segments, info) {
-    for (const l of [this.extrudeLines, this.otherLines]) {
-      if (l) { this.scene.remove(l); l.geometry.dispose(); }
+  clearPath() {
+    for (const o of [this.extrudeObj, this.otherLines]) {
+      if (o) { this.scene.remove(o); o.geometry.dispose(); }
     }
+    this.extrudeObj = null; this.otherLines = null;
+  }
+
+  // segments: flat [x0,y0,z0,x1,y1,z1,...]; info: [{type, t0, dt, speed}]
+  setPath(segments, info, opts = {}) {
+    this.clearPath();
     const n = info.length;
+    this.n = n;
+    this.segments = segments;
+    this.info = info;
+    this.tEnd = new Float64Array(n);
+    for (let i = 0; i < n; i++) this.tEnd[i] = info[i].t0 + info[i].dt;
+    this.totalTime = n ? this.tEnd[n - 1] : 0;
     let ne = 0;
     for (let i = 0; i < n; i++) if (info[i].type === 'extrude') ne++;
-    const ep = new Float32Array(ne * 6), ec = new Float32Array(ne * 6);
-    const op = new Float32Array((n - ne) * 6), oc = new Float32Array((n - ne) * 6);
-    this.extrudeAt = new Uint32Array(n + 1); // extrude segments before global index i
+    this.extrudeAt = new Uint32Array(n + 1);
     this.otherAt = new Uint32Array(n + 1);
     let zMin = Infinity, zMax = -Infinity, vMax = 1;
     for (let i = 0; i < n; i++) {
       if (info[i].type === 'extrude') {
-        zMin = Math.min(zMin, segments[i * 6 + 2]); zMax = Math.max(zMax, segments[i * 6 + 5]);
+        zMin = Math.min(zMin, segments[i * 6 + 5]); zMax = Math.max(zMax, segments[i * 6 + 5]);
         vMax = Math.max(vMax, info[i].speed || 0);
       }
     }
-    const tmp = new THREE.Color();
-    let ie = 0, io = 0;
+    this.zRange = [zMin, zMax];
+    const solid = ne <= MAX_SOLID;
+    const width = opts.width || 0.45;
+    const op = new Float32Array((n - ne) * 6), oc = new Float32Array((n - ne) * 6);
+    let mesh = null, ep = null, ec = null;
+    if (solid && ne) {
+      mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0, -0.5),
+        new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.05 }), ne);
+    } else if (ne) {
+      ep = new Float32Array(ne * 6); ec = new Float32Array(ne * 6);
+    }
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), scl = new THREE.Vector3();
+    const dir = new THREE.Vector3(), xAxis = new THREE.Vector3(1, 0, 0);
+    const col = new THREE.Color();
+    let ie = 0, io = 0, lastZ = 0, layerH = 0.2;
     for (let i = 0; i < n; i++) {
       this.extrudeAt[i] = ie; this.otherAt[i] = io;
-      const t = info[i].type;
+      const t = info[i].type, b = i * 6;
       if (t === 'extrude') {
-        for (let k = 0; k < 6; k++) ep[ie * 6 + k] = segments[i * 6 + k];
+        const z = segments[b + 5];
+        if (Math.abs(z - lastZ) > 1e-4) { // new layer
+          if (z > lastZ) layerH = Math.min(0.6, Math.max(0.06, z - lastZ));
+          lastZ = z;
+        }
         if (this.colorMode === 'speed') {
           const f = Math.min(1, (info[i].speed || 0) / vMax);
-          tmp.setHSL(0.66 - 0.66 * f, 0.9, 0.55);
+          col.setHSL(0.66 - 0.66 * f, 0.85, 0.5);
+        } else if (this.colorMode === 'filament') {
+          col.setHex(0xd2232a);
         } else {
-          const f = zMax > zMin ? (segments[i * 6 + 5] - zMin) / (zMax - zMin) : 0;
-          tmp.setHSL(0.55 - 0.45 * f, 0.85, 0.55);
+          const f = zMax > zMin ? (z - zMin) / (zMax - zMin) : 0;
+          col.setHSL(0.55 - 0.5 * f, 0.8, 0.52);
         }
-        for (let k = 0; k < 2; k++) { ec[ie * 6 + k * 3] = tmp.r; ec[ie * 6 + k * 3 + 1] = tmp.g; ec[ie * 6 + k * 3 + 2] = tmp.b; }
+        if (mesh) {
+          dir.set(segments[b + 3] - segments[b], segments[b + 4] - segments[b + 1], segments[b + 5] - segments[b + 2]);
+          const len = dir.length();
+          dir.normalize();
+          q.setFromUnitVectors(xAxis, dir);
+          pos.set((segments[b] + segments[b + 3]) / 2, (segments[b + 1] + segments[b + 4]) / 2, (segments[b + 2] + segments[b + 5]) / 2);
+          scl.set(len + width * 0.8, width, Math.min(layerH, z > 0 ? z : layerH));
+          m4.compose(pos, q, scl);
+          mesh.setMatrixAt(ie, m4);
+          mesh.setColorAt(ie, col);
+        } else {
+          for (let k = 0; k < 6; k++) ep[ie * 6 + k] = segments[b + k];
+          for (let k = 0; k < 2; k++) { ec[ie * 6 + k * 3] = col.r; ec[ie * 6 + k * 3 + 1] = col.g; ec[ie * 6 + k * 3 + 2] = col.b; }
+        }
         ie++;
       } else {
-        for (let k = 0; k < 6; k++) op[io * 6 + k] = segments[i * 6 + k];
-        const c = COLORS[t] || COLORS.travel;
+        for (let k = 0; k < 6; k++) op[io * 6 + k] = segments[b + k];
+        const c = OTHER_COLORS[t] || OTHER_COLORS.travel;
         for (let k = 0; k < 2; k++) { oc[io * 6 + k * 3] = c.r; oc[io * 6 + k * 3 + 1] = c.g; oc[io * 6 + k * 3 + 2] = c.b; }
         io++;
       }
     }
     this.extrudeAt[n] = ie; this.otherAt[n] = io;
-    const mk = (pos, col, opacity) => {
+    const lines = (p, c, opacity) => {
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+      g.setAttribute('color', new THREE.BufferAttribute(c, 3));
       return new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: opacity < 1, opacity }));
     };
-    this.extrudeLines = mk(ep, ec, 1);
-    this.otherLines = mk(op, oc, 0.45);
+    if (mesh) {
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      this.extrudeObj = mesh;
+      this.solid = true;
+    } else if (ep) {
+      this.extrudeObj = lines(ep, ec, 1);
+      this.solid = false;
+    }
+    if (this.extrudeObj) this.scene.add(this.extrudeObj);
+    this.otherLines = lines(op, oc, 0.35);
     this.otherLines.visible = this.showTravel;
-    this.scene.add(this.extrudeLines, this.otherLines);
-    this.count = n;
-    this.segments = segments;
-    this.showUpTo(n);
+    this.scene.add(this.otherLines);
+    this.time = this.totalTime;
+    this.showTime(this.totalTime);
   }
 
-  // show the first k segments (global order)
-  showUpTo(k) {
-    if (!this.extrudeLines) return;
-    k = Math.max(0, Math.min(this.count, k));
-    this.extrudeLines.geometry.setDrawRange(0, this.extrudeAt[k] * 2);
-    this.otherLines.geometry.setDrawRange(0, this.otherAt[k] * 2);
-    if (k > 0) {
-      const i = (k - 1) * 6;
-      this.toolhead.position.set(this.segments[i + 3], this.segments[i + 4], this.segments[i + 5]);
+  // index of the first segment that is not finished at time t
+  indexAt(t) {
+    let lo = 0, hi = this.n;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (this.tEnd[mid] <= t) lo = mid + 1; else hi = mid; }
+    return lo;
+  }
+
+  showTime(t) {
+    t = Math.max(0, Math.min(this.totalTime, t));
+    this.time = t;
+    if (!this.n) { this.render(); return; }
+    const k = this.indexAt(t);
+    if (this.extrudeObj) {
+      if (this.solid) this.extrudeObj.count = this.extrudeAt[k];
+      else this.extrudeObj.geometry.setDrawRange(0, this.extrudeAt[k] * 2);
     }
+    this.otherLines.geometry.setDrawRange(0, this.otherAt[k] * 2);
+    // toolhead position inside the current segment
+    let p, type = 'idle';
+    const s = this.segments;
+    if (k >= this.n) { const b = (this.n - 1) * 6; p = [s[b + 3], s[b + 4], s[b + 5]]; }
+    else {
+      const inf = this.info[k], b = k * 6;
+      if (t < inf.t0) { // waiting between moves (heating, dwell)
+        if (k > 0) { const pb = (k - 1) * 6; p = [s[pb + 3], s[pb + 4], s[pb + 5]]; } else p = [s[b], s[b + 1], s[b + 2]];
+        type = inf.t0 - t > 0.5 ? 'wait' : inf.type;
+      } else {
+        const f = inf.dt > 0 ? (t - inf.t0) / inf.dt : 1;
+        p = [s[b] + (s[b + 3] - s[b]) * f, s[b + 1] + (s[b + 4] - s[b + 1]) * f, s[b + 2] + (s[b + 5] - s[b + 2]) * f];
+        type = inf.type;
+      }
+    }
+    this.k = k;
+    this.setToolhead(p[0], p[1], p[2], type);
+  }
+
+  setToolhead(x, y, z, type = 'idle') {
+    this.model.setPosition(x, y, z);
+    const e = this.endstopsAt;
+    this.model.setEndstops(Math.abs(x - e[0]) < 0.05, Math.abs(y - e[1]) < 0.05,
+      Math.abs(z - e[2]) < 0.05 && Math.hypot(x - this.zPinXY[0], y - this.zPinXY[1]) < 2);
+    this.model.setLed(LED[type] || LED.idle);
+    this.toolPos = [x, y, z];
     this.render();
   }
 
-  setToolhead(x, y, z) { this.toolhead.position.set(x, y, z); this.render(); }
+  // ---- playback
+  play(fromStart) {
+    if (!(this.totalTime > 0)) return;
+    if (fromStart || this.time >= this.totalTime) this.time = 0;
+    this.playing = true;
+    let last = performance.now();
+    const tick = (now) => {
+      if (!this.playing) return;
+      const dt = Math.min(0.25, (now - last) / 1000);
+      last = now;
+      this.time = Math.min(this.totalTime, this.time + dt * this.speed);
+      this.showTime(this.time);
+      if (this.onTick) this.onTick(this.time);
+      if (this.time >= this.totalTime) { this.playing = false; if (this.onTick) this.onTick(this.time, true); return; }
+      this.raf = requestAnimationFrame(tick);
+    };
+    this.raf = requestAnimationFrame(tick);
+  }
+  pause() { this.playing = false; cancelAnimationFrame(this.raf); }
+
+  // play only the new moves (after a console command), from time t0
+  playFrom(t0) {
+    this.pause();
+    this.time = t0;
+    this.play(false);
+  }
 
   setTravelVisible(v) { this.showTravel = v; if (this.otherLines) this.otherLines.visible = v; this.render(); }
 

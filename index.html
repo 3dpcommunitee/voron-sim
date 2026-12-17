@@ -4,122 +4,298 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="description" content="Free browser simulator of a stock Voron 2.4 350 running Klipper. Edit printer.cfg, see errors, run G-code, and watch the moves in 3D.">
+<meta name="description" content="Free browser simulator of a stock Voron 2.4 350 running Klipper. Edit printer.cfg, see errors, run G-code, and watch the printer move in 3D.">
+<meta name="theme-color" content="#121212">
 <title>Voron 2.4 350 Simulator</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<header class="top">
-  <div class="brand">
-    <strong>Voron 2.4 350 Simulator</strong>
-    <span class="sub">Klipper model in your browser. Nothing leaves your computer.</span>
+<svg class="defs" aria-hidden="true">
+  <symbol id="i-dash" viewBox="0 0 24 24"><path d="M3 13h8V3H3zm0 8h8v-6H3zm10 0h8V11h-8zm0-18v6h8V3z"/></symbol>
+  <symbol id="i-console" viewBox="0 0 24 24"><path d="M3 4h18a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 4v10h16V8zm2 2 4 3-4 3v-2l1.5-1L6 12zm6 5h6v1.5h-6z"/></symbol>
+  <symbol id="i-files" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm0 2.5L17.5 8H14zM8 12h8v1.5H8zm0 3h8v1.5H8zm0 3h5v1.5H8z"/></symbol>
+  <symbol id="i-machine" viewBox="0 0 24 24"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7 7 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7 7 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7 7 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7 7 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 17h-2v-2h2zm2.1-7.7-.9.9c-.8.7-1.2 1.3-1.2 2.8h-2v-.5c0-1.1.4-2.1 1.2-2.8l1.2-1.3A2 2 0 1 0 10 9H8a4 4 0 1 1 8 0c0 .9-.4 1.7-.9 2.3z"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></symbol>
+  <symbol id="i-temp" viewBox="0 0 24 24"><path d="M15 13V5a3 3 0 0 0-6 0v8a5 5 0 1 0 6 0zm-3-9a1 1 0 0 1 1 1v3h-2V5a1 1 0 0 1 1-1z"/></symbol>
+  <symbol id="i-fan" viewBox="0 0 24 24"><path d="M12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm.5-9c4.5 0 4.6 3.6 2.2 4.8-1 .5-1.4 1.4-1.6 2.3.5.2.9.5 1.2.9 3.7-2 7.7-1.2 7.7 2.5 0 4.5-3.6 4.6-4.8 2.2-.5-1-1.4-1.4-2.3-1.6-.2.5-.5.9-.9 1.2 2 3.7 1.2 7.7-2.5 7.7-4.5 0-4.6-3.6-2.2-4.8 1-.5 1.4-1.4 1.6-2.3-.5-.2-.9-.5-1.2-.9-3.7 2-7.7 1.2-7.7-2.5 0-4.5 3.6-4.6 4.8-2.2.5 1 1.4 1.4 2.3 1.6.2-.5.5-.9.9-1.2-2-3.7-1.2-7.7 2.5-7.7z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 19h4V5H6zm8-14v14h4V5z"/></symbol>
+  <symbol id="i-cube" viewBox="0 0 24 24"><path d="M21 16.5 12 21l-9-4.5v-9L12 3l9 4.5zM12 5.2 5.3 8.5 12 11.8l6.7-3.3zM5 10.1v5.2l6 3v-5.2zm8 8.2 6-3v-5.2l-6 3z"/></symbol>
+  <symbol id="i-macro" viewBox="0 0 24 24"><path d="M9.4 16.6 4.8 12l4.6-4.6L8 6l-6 6 6 6zm5.2 0 4.6-4.6-4.6-4.6L16 6l6 6-6 6z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><path d="M8.3 3h7.4L21 8.3v7.4L15.7 21H8.3L3 15.7V8.3zM9 8v8h2V8zm4 0v8h2V8z"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2zm0-8h-2V7h2z"/></symbol>
+  <symbol id="i-tune" viewBox="0 0 24 24"><path d="M3 17v2h6v-2zM3 5v2h10V5zm10 16v-2h8v-2h-8v-2h-2v6zM7 9v2H3v2h4v2h2V9zm14 4v-2H11v2zm-6-4h2V7h4V5h-4V3h-2z"/></symbol>
+</svg>
+
+<aside class="sidebar" id="sidebar">
+  <div class="logo"><img src="favicon.svg" alt=""><span>Voron Sim</span></div>
+  <nav>
+    <a href="#dashboard" class="nav active" data-page="dashboard"><svg><use href="#i-dash"/></svg>Dashboard</a>
+    <a href="#console" class="nav" data-page="console"><svg><use href="#i-console"/></svg>Console</a>
+    <a href="#files" class="nav" data-page="files"><svg><use href="#i-files"/></svg>G-Code Files</a>
+    <a href="#machine" class="nav" data-page="machine"><svg><use href="#i-machine"/></svg>Machine</a>
+    <a href="#help" class="nav" data-page="help"><svg><use href="#i-help"/></svg>Help</a>
+  </nav>
+  <div class="side-foot">Simulator only. Not connected to a real printer.</div>
+</aside>
+
+<div class="app">
+  <header class="appbar">
+    <button class="icon-btn menu-btn" id="menu-btn" aria-label="Menu"><svg><use href="#i-menu"/></svg></button>
+    <div class="title">
+      <span class="pname">Voron 2.4 350</span>
+      <span class="chip" id="st-state">Starting</span>
+    </div>
+    <div class="appbar-right">
+      <button class="btn small" id="top-restart" title="FIRMWARE_RESTART">Firmware restart</button>
+      <button class="btn danger estop" id="estop" title="Emergency stop (M112)"><svg><use href="#i-stop"/></svg><span>Emergency stop</span></button>
+    </div>
+  </header>
+
+  <div class="banner" id="banner" hidden>
+    <svg><use href="#i-info"/></svg>
+    <div class="banner-text"><b id="banner-title">Klipper reports: SHUTDOWN</b><span id="banner-msg"></span></div>
+    <button class="btn" id="banner-btn">Firmware restart</button>
   </div>
-  <div class="status" id="status" aria-live="polite">
-    <span class="pill" id="st-state">Starting</span>
-    <span class="pill" id="st-homed">Homed: none</span>
-    <span class="pill" id="st-pos">X0 Y0 Z0</span>
-    <span class="pill" id="st-ext">Hotend 25°</span>
-    <span class="pill" id="st-bed">Bed 25°</span>
-    <span class="pill" id="st-fan">Fan 0%</span>
-    <span class="pill" id="st-time">Time 0:00</span>
-  </div>
-</header>
 
-<main class="layout">
-  <section class="panel">
-    <nav class="tabs" role="tablist">
-      <button role="tab" class="tab active" data-tab="cfg" aria-selected="true">printer.cfg</button>
-      <button role="tab" class="tab" data-tab="console" aria-selected="false">Console</button>
-      <button role="tab" class="tab" data-tab="gcode" aria-selected="false">G-code file</button>
-      <button role="tab" class="tab" data-tab="about" aria-selected="false">Help</button>
-    </nav>
+  <main>
+    <!-- ================= DASHBOARD ================= -->
+    <section class="page active" id="page-dashboard">
+      <div class="cols">
+        <div class="col">
+          <!-- Status -->
+          <div class="card">
+            <div class="card-head"><svg><use href="#i-info"/></svg>Status<span class="spacer"></span><span class="muted" id="st-file">No print</span></div>
+            <div class="card-body">
+              <div class="progress-row"><div class="pbar"><div id="st-bar"></div></div><span id="st-pct">0%</span></div>
+              <div class="kv">
+                <div><span>Layer</span><b id="st-layer">-</b></div>
+                <div><span>Print time</span><b id="st-time">0:00</b></div>
+                <div><span>Total</span><b id="st-total">0:00</b></div>
+                <div><span>Filament</span><b id="st-fil">0 m</b></div>
+              </div>
+              <div class="play-row">
+                <button class="btn primary" id="pb-play"><svg><use href="#i-play"/></svg><span>Play</span></button>
+                <button class="btn" id="pb-restart" title="Play again from the start">From start</button>
+                <label class="speed">Playback speed <b id="pb-speed-label">1x</b>
+                  <input type="range" id="pb-speed" min="0" max="100" value="0" aria-label="Playback speed">
+                </label>
+              </div>
+            </div>
+          </div>
 
-    <!-- printer.cfg editor -->
-    <div class="tabpane active" id="tab-cfg" role="tabpanel">
-      <div class="toolbar">
-        <button id="cfg-restart" class="primary" title="Load this config into the virtual printer (like FIRMWARE_RESTART)">Save &amp; restart</button>
-        <button id="cfg-reset" title="Put back the stock Voron 2.4 350 config">Stock config</button>
-        <label class="filebtn">Open file<input type="file" id="cfg-open" accept=".cfg,.txt,text/plain"></label>
-        <button id="cfg-download">Download</button>
-        <span class="counts" id="cfg-counts"></span>
+          <!-- Toolhead -->
+          <div class="card">
+            <div class="card-head"><svg><use href="#i-cube"/></svg>Toolhead<span class="spacer"></span>
+              <button class="btn small" id="th-motors" title="M84">Motors off</button>
+            </div>
+            <div class="card-body">
+              <div class="pos-row">
+                <label>X<input id="pos-x" inputmode="decimal" aria-label="X position"></label>
+                <label>Y<input id="pos-y" inputmode="decimal" aria-label="Y position"></label>
+                <label>Z<input id="pos-z" inputmode="decimal" aria-label="Z position"></label>
+              </div>
+              <div class="home-row">
+                <button class="btn axis" id="home-all" title="G28"><svg><use href="#i-home"/></svg>Home all</button>
+                <button class="btn axis" id="home-x" title="G28 X">X</button>
+                <button class="btn axis" id="home-y" title="G28 Y">Y</button>
+                <button class="btn axis" id="home-z" title="G28 Z">Z</button>
+                <button class="btn axis" id="qgl" title="QUAD_GANTRY_LEVEL">QGL</button>
+              </div>
+              <div class="jog">
+                <div class="pad">
+                  <button class="btn" data-jog="Y+">Y+</button>
+                  <button class="btn" data-jog="X-">X−</button>
+                  <button class="btn ghost" id="jog-center" title="Move to bed center">●</button>
+                  <button class="btn" data-jog="X+">X+</button>
+                  <button class="btn" data-jog="Y-">Y−</button>
+                </div>
+                <div class="zpad">
+                  <button class="btn" data-jog="Z+">Z+</button>
+                  <button class="btn" data-jog="Z-">Z−</button>
+                </div>
+              </div>
+              <div class="steps" id="steps" role="radiogroup" aria-label="Move distance"></div>
+              <div class="extrude-row">
+                <label>Extruder <input id="ex-len" value="10" inputmode="decimal" aria-label="Extrude length"> mm</label>
+                <label>at <input id="ex-speed" value="5" inputmode="decimal" aria-label="Extrude speed"> mm/s</label>
+                <button class="btn" id="ex-retract">Retract</button>
+                <button class="btn" id="ex-extrude">Extrude</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Macros -->
+          <div class="card">
+            <div class="card-head"><svg><use href="#i-macro"/></svg>Macros</div>
+            <div class="card-body macros" id="macros"></div>
+          </div>
+
+          <!-- Misc -->
+          <div class="card">
+            <div class="card-head"><svg><use href="#i-tune"/></svg>Miscellaneous</div>
+            <div class="card-body sliders">
+              <label><span><svg><use href="#i-fan"/></svg>Part fan</span><input type="range" id="sl-fan" min="0" max="100" value="0"><b id="sl-fan-v">0%</b></label>
+              <label><span>Speed factor</span><input type="range" id="sl-speed" min="10" max="200" value="100"><b id="sl-speed-v">100%</b></label>
+              <label><span>Flow factor</span><input type="range" id="sl-flow" min="50" max="150" value="100"><b id="sl-flow-v">100%</b></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="col wide">
+          <!-- 3D view -->
+          <div class="card viewer-card">
+            <div class="card-head"><svg><use href="#i-cube"/></svg>3D view<span class="spacer"></span>
+              <label class="mini"><input type="checkbox" id="v-model" checked> Printer</label>
+              <label class="mini"><input type="checkbox" id="v-travel" checked> Travel</label>
+              <select id="v-color" class="mini" aria-label="Line color">
+                <option value="layer">Color: height</option><option value="speed">Color: speed</option><option value="filament">Color: filament</option>
+              </select>
+              <button class="btn small" id="v-reset">Reset view</button>
+              <button class="btn small" id="v-focus">Zoom to print</button>
+            </div>
+            <div class="canvas" id="viewer"></div>
+            <div class="timeline">
+              <input type="range" id="v-slider" min="0" max="1000" value="1000" aria-label="Time in print">
+              <span id="v-label" class="vlabel">0:00 / 0:00</span>
+            </div>
+          </div>
+
+          <!-- Temperatures -->
+          <div class="card">
+            <div class="card-head"><svg><use href="#i-temp"/></svg>Temperatures<span class="spacer"></span>
+              <select id="presets" class="mini" aria-label="Temperature presets">
+                <option value="">Presets…</option>
+                <option value="215,60">PLA (215 / 60)</option>
+                <option value="240,80">PETG (240 / 80)</option>
+                <option value="250,105">ABS (250 / 105)</option>
+                <option value="255,105">ASA (255 / 105)</option>
+                <option value="0,0">Cooldown</option>
+              </select>
+            </div>
+            <div class="card-body">
+              <table class="temps">
+                <thead><tr><th>Name</th><th>Power</th><th>Actual</th><th>Target</th></tr></thead>
+                <tbody>
+                  <tr><td><span class="dot ext"></span>Extruder</td><td id="t-ext-p">off</td><td id="t-ext">25.0°C</td><td><input id="t-ext-t" inputmode="decimal" aria-label="Extruder target"> °C</td></tr>
+                  <tr><td><span class="dot bed"></span>Heater bed</td><td id="t-bed-p">off</td><td id="t-bed">25.0°C</td><td><input id="t-bed-t" inputmode="decimal" aria-label="Bed target"> °C</td></tr>
+                </tbody>
+              </table>
+              <canvas id="tchart" height="140" aria-label="Temperature chart"></canvas>
+            </div>
+          </div>
+
+          <!-- Mini console -->
+          <div class="card">
+            <div class="card-head"><svg><use href="#i-console"/></svg>Console<span class="spacer"></span><a href="#console" class="muted">Open full console</a></div>
+            <div class="card-body">
+              <form class="cmdline" data-cmd-form autocomplete="off">
+                <input type="text" list="cmd-list" placeholder="Send code… (G28, QGL, Home…)" spellcheck="false" aria-label="G-code command">
+                <button class="btn primary" type="submit">Send</button>
+              </form>
+              <div class="log small" data-log></div>
+            </div>
+          </div>
+        </div>
       </div>
-      <div class="editor">
-        <pre class="gutter" id="cfg-gutter" aria-hidden="true"></pre>
-        <textarea id="cfg-text" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="printer.cfg text"></textarea>
+    </section>
+
+    <!-- ================= CONSOLE ================= -->
+    <section class="page" id="page-console">
+      <div class="card fill">
+        <div class="card-head"><svg><use href="#i-console"/></svg>Console<span class="spacer"></span>
+          <label class="mini">Learn an error <select id="lesson"></select></label>
+          <button class="btn small" id="lesson-run">Run lesson</button>
+          <button class="btn small" id="log-clear">Clear</button>
+        </div>
+        <div class="card-body fill">
+          <form class="cmdline" data-cmd-form autocomplete="off">
+            <input type="text" list="cmd-list" placeholder="Send code… type a name like Home, QGL, Park, or G-code" spellcheck="false" aria-label="G-code command">
+            <button class="btn primary" type="submit">Send</button>
+          </form>
+          <div class="log" data-log></div>
+          <details class="cmd-help">
+            <summary>Command list (common names and the G-code they send)</summary>
+            <table id="cmd-table"><thead><tr><th>Name</th><th>G-code</th><th>What it does</th></tr></thead><tbody></tbody></table>
+          </details>
+        </div>
       </div>
-      <ul class="problems" id="cfg-problems" aria-label="Problems in printer.cfg"></ul>
-    </div>
+    </section>
 
-    <!-- console -->
-    <div class="tabpane" id="tab-console" role="tabpanel">
-      <div class="quick" id="quick"></div>
-      <div class="log" id="log" aria-live="polite"></div>
-      <form class="cmdline" id="cmd-form" autocomplete="off">
-        <input id="cmd" type="text" placeholder="Type G-code, for example G28 or G1 X100 F6000" autocapitalize="characters" spellcheck="false" aria-label="G-code command">
-        <button class="primary" type="submit">Send</button>
-      </form>
-      <div class="lessons">
-        <label for="lesson">Learn an error:</label>
-        <select id="lesson"></select>
-        <button id="lesson-run">Run</button>
+    <!-- ================= FILES ================= -->
+    <section class="page" id="page-files">
+      <div class="card">
+        <div class="card-head"><svg><use href="#i-files"/></svg>G-Code Files<span class="spacer"></span>
+          <label class="btn primary small filebtn">Upload<input type="file" id="gc-open" accept=".gcode,.gco,.g,.txt" multiple></label>
+          <button class="btn small" id="gc-sample">Make test cube</button>
+        </div>
+        <div class="card-body">
+          <p class="muted">Files stay in this browser tab. "Print" runs the file in the virtual printer from a fresh start, then plays it on the Dashboard. It stops at the first error, the same as Klipper.</p>
+          <table class="files"><thead><tr><th>Name</th><th>Size</th><th>Lines</th><th></th></tr></thead><tbody id="file-rows"><tr><td colspan="4" class="muted">No files. Upload a .gcode file or make a test cube.</td></tr></tbody></table>
+          <div class="pbar slim"><div id="gc-bar"></div></div>
+          <dl class="stats" id="gc-stats"></dl>
+          <div class="gc-error" id="gc-error" hidden></div>
+          <pre class="gc-preview" id="gc-preview" hidden></pre>
+        </div>
       </div>
-    </div>
+    </section>
 
-    <!-- gcode file -->
-    <div class="tabpane" id="tab-gcode" role="tabpanel">
-      <div class="toolbar">
-        <label class="filebtn primary">Open .gcode<input type="file" id="gc-open" accept=".gcode,.gco,.g,.txt"></label>
-        <button id="gc-sample">Make test cube</button>
-        <button id="gc-run" class="primary" disabled>Run file</button>
-        <button id="gc-stop" disabled>Stop</button>
+    <!-- ================= MACHINE (config) ================= -->
+    <section class="page" id="page-machine">
+      <div class="card fill">
+        <div class="card-head"><svg><use href="#i-machine"/></svg>printer.cfg<span class="spacer"></span>
+          <span class="muted" id="cfg-counts"></span>
+        </div>
+        <div class="card-body fill">
+          <div class="toolbar">
+            <button id="cfg-restart" class="btn primary" title="Load this config into the virtual printer (like SAVE &amp; RESTART in Mainsail)">Save &amp; restart</button>
+            <button id="cfg-reset" class="btn" title="Put back the stock Voron 2.4 350 config">Stock config</button>
+            <label class="btn filebtn">Open file<input type="file" id="cfg-open" accept=".cfg,.txt,text/plain"></label>
+            <button id="cfg-download" class="btn">Download</button>
+          </div>
+          <div class="editor">
+            <pre class="gutter" id="cfg-gutter" aria-hidden="true"></pre>
+            <textarea id="cfg-text" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="printer.cfg text"></textarea>
+          </div>
+          <ul class="problems" id="cfg-problems" aria-label="Problems in printer.cfg"></ul>
+        </div>
       </div>
-      <p class="hint">The file runs in the virtual printer from a fresh start (like a new print). It stops at the first error, the same as Klipper.</p>
-      <div class="progress"><div id="gc-bar"></div></div>
-      <dl class="stats" id="gc-stats"></dl>
-      <div class="gc-error" id="gc-error" hidden></div>
-      <pre class="gc-preview" id="gc-preview"></pre>
-    </div>
+    </section>
 
-    <!-- help -->
-    <div class="tabpane" id="tab-about" role="tabpanel">
-      <h2>How to use</h2>
-      <ol>
-        <li><b>printer.cfg</b>: change a value. Errors show at once. Click <i>Save &amp; restart</i> to load it into the printer. With errors, the printer does not start (same as Klipper).</li>
-        <li><b>Console</b>: send G-code. Start with <code>G28</code> (home), then <code>QUAD_GANTRY_LEVEL</code>, then <code>G1 X100 Y100 Z10 F6000</code>.</li>
-        <li><b>G-code file</b>: open a sliced file or make a test cube. Click <i>Run file</i>. Use the slider under the 3D view to step through the print.</li>
-        <li><b>3D view</b>: drag to turn, pinch or scroll to zoom, right-drag (two fingers) to move.</li>
-      </ol>
-      <h2>What is real and what is a model</h2>
-      <ul>
-        <li>Config errors, homing rules, range checks, extrude checks and macro templates copy Klipper rules and error text.</li>
-        <li>Print time is an estimate (no look-ahead). Heaters and probe values are a simple model.</li>
-        <li>Real Klipper code in the browser is the next step of the project.</li>
-      </ul>
-      <h2>Privacy and safety</h2>
-      <p>This is a static page. It has no server, no account and no tracking. Your config and files stay in this browser (local storage).</p>
-      <h2>License</h2>
-      <p>GPL-3.0. Stock config based on the Voron Design config (GPL-3.0). 3D view uses three.js (MIT).</p>
-    </div>
-  </section>
-
-  <section class="view">
-    <div class="canvas" id="viewer"></div>
-    <div class="viewbar">
-      <button id="v-play" title="Play the moves">▶</button>
-      <input type="range" id="v-slider" min="0" max="0" value="0" aria-label="Show moves up to">
-      <span id="v-label" class="vlabel">0 / 0</span>
-    </div>
-    <div class="viewbar small">
-      <label><input type="checkbox" id="v-travel" checked> Travel moves</label>
-      <label>Color
-        <select id="v-color"><option value="layer">by height</option><option value="speed">by speed</option></select>
-      </label>
-      <button id="v-reset">Reset view</button>
-      <button id="v-clear">Clear path</button>
-    </div>
-  </section>
-</main>
+    <!-- ================= HELP ================= -->
+    <section class="page" id="page-help">
+      <div class="card">
+        <div class="card-head"><svg><use href="#i-help"/></svg>Help</div>
+        <div class="card-body prose">
+          <h3>Quick start</h3>
+          <ol>
+            <li>On the Dashboard, click <b>Home all</b>. Watch the gantry go to the X and Y endstops (they light green), then the nozzle touches the Z endstop pin behind the bed.</li>
+            <li>Click <b>QGL</b> to level the gantry with the probe.</li>
+            <li>Go to <b>G-Code Files</b>, click <b>Make test cube</b>, then <b>Print</b>. Use <b>Playback speed</b> to go faster or slower.</li>
+            <li>Go to <b>Machine</b> to change printer.cfg. Errors show at once. Click <b>Save &amp; restart</b> to load it.</li>
+          </ol>
+          <h3>3D view</h3>
+          <p>Drag to turn. Scroll or pinch to zoom. Right-drag or two fingers to move. The time slider under the view moves through the print. The Stealthburner LED shows the state: white = ready or printing, blue = homing, purple = probing, orange = waiting for heat.</p>
+          <h3>What is real and what is a model</h3>
+          <ul>
+            <li>Config errors, homing rules, range checks, extrude checks and macros (Jinja templates) copy Klipper rules and error text.</li>
+            <li>Print time is an estimate (no look-ahead). Heaters and probe values are a simple model.</li>
+            <li>The printer model is drawn from basic shapes. It shows how a Voron 2.4 moves: the bed stays still, the gantry moves up and down.</li>
+            <li>Real Klipper code in the browser is a later step of the project.</li>
+          </ul>
+          <h3>Privacy</h3>
+          <p>This is a static page. It has no server, no account and no tracking. Your config stays in this browser (local storage). G-code files stay in this tab.</p>
+          <h3>License</h3>
+          <p>GPL-3.0. The stock config is based on the Voron Design config (GPL-3.0). The 3D view uses three.js (MIT). The layout is inspired by Mainsail (GPL-3.0). This project is not made by or connected to Voron Design, Klipper or Mainsail.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<datalist id="cmd-list"></datalist>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

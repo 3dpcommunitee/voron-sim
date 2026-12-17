@@ -54,7 +54,9 @@ export class VirtualPrinter {
       this.macroVars.set(name, v);
     }
     this.segments = []; // flat list: x0,y0,z0,x1,y1,z1
-    this.segInfo = []; // per segment: {type, line, width, speed}
+    this.segInfo = []; // per segment: {type, line, t0, dt, speed, axis}
+    this.history = [];
+    this.nextSample = 0;
     this.depth = 0;
     this.currentLine = 0;
     this.lastLayerZ = null;
@@ -76,8 +78,15 @@ export class VirtualPrinter {
 
   advanceTime(dt) {
     if (dt <= 0) return;
-    this.time += dt;
-    for (const h of Object.values(this.heaters)) this.stepHeater(h, dt);
+    // step in pieces so long waits still give a smooth temperature curve
+    let left = dt;
+    while (left > 0) {
+      const step = Math.min(left, 2);
+      this.time += step;
+      left -= step;
+      for (const h of Object.values(this.heaters)) this.stepHeater(h, step);
+      this.sample();
+    }
   }
 
   // first order model: heater on -> moves to (ambient + range*maxPower), off -> to ambient
@@ -102,7 +111,16 @@ export class VirtualPrinter {
 
   addSeg(a, b, type, extra = {}) {
     this.segments.push(a[0], a[1], a[2], b[0], b[1], b[2]);
-    this.segInfo.push({ type, line: this.currentLine, ...extra });
+    this.segInfo.push({ type, line: this.currentLine, t0: this.time, dt: extra.dt || 0, ...extra });
+  }
+
+  // Save temperatures and fan for the playback, about every 2 s of printer time.
+  sample(force) {
+    if (!force && this.time < this.nextSample) return;
+    this.nextSample = this.time + 2;
+    if (this.history.length > 300000) return;
+    const e = this.heaters.extruder, b = this.heaters.heater_bed;
+    this.history.push({ t: this.time, e: e.cur, et: e.target, b: b.cur, bt: b.target, fan: this.fan, sf: this.speedFactor });
   }
 
   // ------------------------------------------------------------ public API
@@ -272,7 +290,7 @@ export class VirtualPrinter {
       if (!segType) segType = de > 1e-9 ? 'extrude' : 'travel';
       const filArea = Math.PI * (s.filament / 2) ** 2;
       const width = de > 0 ? (de * filArea / xyz) / 0.2 : 0;
-      this.addSeg(start, end, segType, { speed: vmax, width });
+      this.addSeg(start, end, segType, { speed: vmax, width, dt: t, fil: this.filamentUsed + Math.max(0, de) });
     }
     if (de > 0) this.filamentUsed += de;
     this.pos = end.slice();
@@ -332,49 +350,64 @@ export class VirtualPrinter {
     }
   }
 
+  // Move used by homing and probing (no range check). Adds time and a path segment.
+  simMove(to, speed, type, accel) {
+    const from = this.pos.slice();
+    const d = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+    const t = trapTime(d, speed, accel || this.maxAccel);
+    this.addSeg(from, to, type, { dt: t, speed });
+    this.pos = to.slice();
+    this.advanceTime(t);
+  }
+
+  homeOne(i) {
+    const s = this.s;
+    const end = s.endstop[i];
+    const positive = end >= (s.min[i] + s.max[i]) / 2;
+    const dir = positive ? 1 : -1;
+    const retract = s.homingRetract[i];
+    const acc = i === 2 ? s.maxZAccel : this.maxAccel;
+    // Klipper does not know the position, so it assumes it is far from the endstop
+    if (!this.homed[i]) {
+      const p = this.pos.slice();
+      if (Math.abs(p[i] - end) < 1) p[i] = end - dir * 20;
+      this.pos = p;
+    }
+    const to = this.pos.slice(); to[i] = end;
+    this.simMove(to, s.homingSpeed[i], 'home', acc);
+    if (retract > 0) {
+      const back = this.pos.slice(); back[i] = end - dir * retract;
+      this.simMove(back, s.homingSpeed[i], 'home', acc);
+      const again = this.pos.slice(); again[i] = end;
+      this.simMove(again, s.secondHomingSpeed[i], 'home', acc);
+    }
+    this.homed[i] = true;
+  }
+
   homeAxes(axes) {
     const s = this.s;
     // Klipper homes in the order X, Y, Z
-    for (const i of [0, 1]) {
-      if (!axes.includes(i)) continue;
-      const travel = (s.max[i] - s.min[i]) * 1.1;
-      const t = travel / s.homingSpeed[i];
-      const from = this.pos.slice();
-      this.pos[i] = s.endstop[i];
-      this.homed[i] = true;
-      this.addSeg(from, this.pos.slice(), 'home');
-      this.advanceTime(t);
-    }
+    if (axes.includes(0)) this.homeOne(0);
+    if (axes.includes(1)) this.homeOne(1);
     if (axes.includes(2)) {
       if (s.safeZHome) {
         if (!this.homed[0] || !this.homed[1]) throw new GcodeError('Must home X and Y axes first');
-        // z_hop before moving if Z is not homed (Klipper sets Z to 0 and lifts)
         if (s.safeZHop && !this.homed[2]) {
+          // Klipper sets Z to 0 and lifts by z_hop before it moves X/Y
           this.pos[2] = 0;
-          this.advanceTime(s.safeZHop / 15);
-          this.pos[2] = s.safeZHop;
+          const up = this.pos.slice(); up[2] = s.safeZHop;
+          this.simMove(up, 15, 'home', s.maxZAccel);
         }
         const [hx, hy] = s.safeZHome;
-        const target = [hx, hy, this.pos[2], this.pos[3]];
         if (hx < s.min[0] || hx > s.max[0] || hy < s.min[1] || hy > s.max[1]) {
           throw new GcodeError(`Move out of range: ${f3(hx)} ${f3(hy)} ${f3(this.pos[2])} [${f3(this.pos[3])}]`);
         }
-        const from = this.pos.slice();
-        this.pos = target;
-        this.addSeg(from, target, 'home');
-        this.advanceTime(Math.hypot(hx - from[0], hy - from[1]) / s.safeZSpeed + 0.2);
+        this.simMove([hx, hy, this.pos[2], this.pos[3]], s.safeZSpeed, 'home');
       }
-      const from = this.pos.slice();
-      const t = (s.max[2] - s.min[2]) * 1.1 / s.homingSpeed[2];
-      this.pos[2] = s.endstop[2];
-      this.homed[2] = true;
-      this.addSeg(from, this.pos.slice(), 'home');
-      this.advanceTime(Math.min(t, 60));
+      this.homeOne(2);
       if (s.safeZHome && s.safeZHop) {
-        const f2 = this.pos.slice();
-        this.pos[2] = s.safeZHop;
-        this.addSeg(f2, this.pos.slice(), 'home');
-        this.advanceTime(s.safeZHop / 15);
+        const up = this.pos.slice(); up[2] = s.safeZHop;
+        this.simMove(up, 15, 'home', s.maxZAccel);
       }
     }
     this.motorsOn = true;
@@ -425,11 +458,17 @@ export class VirtualPrinter {
       s.qglPoints.forEach(([px, py], i) => {
         const target = [px - xo, py - yo, s.qglHMZ, this.pos[3]];
         this.checkMove(target);
-        const from = this.pos.slice();
-        this.pos = target;
-        this.addSeg(from, target, 'probe');
-        this.advanceTime(Math.hypot(target[0] - from[0], target[1] - from[1]) / s.qglSpeed + 1.5);
+        this.simMove(target, s.qglSpeed, 'probe');
         const z = 2.0 + this.gantryTilt[i] + (this.rng() - 0.5) * 0.004;
+        // probe down and lift, "samples" times
+        for (let k = 0; k < s.probeSamples; k++) {
+          const down = this.pos.slice(); down[2] = Math.max(s.min[2], s.qglHMZ - z);
+          this.simMove(down, s.probeSpeed, 'probe', s.maxZAccel);
+          const up = this.pos.slice(); up[2] = down[2] + s.probeRetract;
+          this.simMove(up, s.probeSpeed, 'probe', s.maxZAccel);
+        }
+        const back = this.pos.slice(); back[2] = s.qglHMZ;
+        this.simMove(back, s.probeSpeed, 'probe', s.maxZAccel);
         zs.push(z);
         this.log(`// probe at ${f3(px)},${f3(py)} is z=${z.toFixed(6)}`, 'info');
       });
