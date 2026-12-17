@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Free browser simulator of a stock Voron 2.4 350 running Klipper. Edit printer.cfg, see errors, run G-code, and watch the moves in 3D.">
+<title>Voron 2.4 350 Simulator</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <strong>Voron 2.4 350 Simulator</strong>
+    <span class="sub">Klipper model in your browser. Nothing leaves your computer.</span>
+  </div>
+  <div class="status" id="status" aria-live="polite">
+    <span class="pill" id="st-state">Starting</span>
+    <span class="pill" id="st-homed">Homed: none</span>
+    <span class="pill" id="st-pos">X0 Y0 Z0</span>
+    <span class="pill" id="st-ext">Hotend 25°</span>
+    <span class="pill" id="st-bed">Bed 25°</span>
+    <span class="pill" id="st-fan">Fan 0%</span>
+    <span class="pill" id="st-time">Time 0:00</span>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="panel">
+    <nav class="tabs" role="tablist">
+      <button role="tab" class="tab active" data-tab="cfg" aria-selected="true">printer.cfg</button>
+      <button role="tab" class="tab" data-tab="console" aria-selected="false">Console</button>
+      <button role="tab" class="tab" data-tab="gcode" aria-selected="false">G-code file</button>
+      <button role="tab" class="tab" data-tab="about" aria-selected="false">Help</button>
+    </nav>
+
+    <!-- printer.cfg editor -->
+    <div class="tabpane active" id="tab-cfg" role="tabpanel">
+      <div class="toolbar">
+        <button id="cfg-restart" class="primary" title="Load this config into the virtual printer (like FIRMWARE_RESTART)">Save &amp; restart</button>
+        <button id="cfg-reset" title="Put back the stock Voron 2.4 350 config">Stock config</button>
+        <label class="filebtn">Open file<input type="file" id="cfg-open" accept=".cfg,.txt,text/plain"></label>
+        <button id="cfg-download">Download</button>
+        <span class="counts" id="cfg-counts"></span>
+      </div>
+      <div class="editor">
+        <pre class="gutter" id="cfg-gutter" aria-hidden="true"></pre>
+        <textarea id="cfg-text" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="printer.cfg text"></textarea>
+      </div>
+      <ul class="problems" id="cfg-problems" aria-label="Problems in printer.cfg"></ul>
+    </div>
+
+    <!-- console -->
+    <div class="tabpane" id="tab-console" role="tabpanel">
+      <div class="quick" id="quick"></div>
+      <div class="log" id="log" aria-live="polite"></div>
+      <form class="cmdline" id="cmd-form" autocomplete="off">
+        <input id="cmd" type="text" placeholder="Type G-code, for example G28 or G1 X100 F6000" autocapitalize="characters" spellcheck="false" aria-label="G-code command">
+        <button class="primary" type="submit">Send</button>
+      </form>
+      <div class="lessons">
+        <label for="lesson">Learn an error:</label>
+        <select id="lesson"></select>
+        <button id="lesson-run">Run</button>
+      </div>
+    </div>
+
+    <!-- gcode file -->
+    <div class="tabpane" id="tab-gcode" role="tabpanel">
+      <div class="toolbar">
+        <label class="filebtn primary">Open .gcode<input type="file" id="gc-open" accept=".gcode,.gco,.g,.txt"></label>
+        <button id="gc-sample">Make test cube</button>
+        <button id="gc-run" class="primary" disabled>Run file</button>
+        <button id="gc-stop" disabled>Stop</button>
+      </div>
+      <p class="hint">The file runs in the virtual printer from a fresh start (like a new print). It stops at the first error, the same as Klipper.</p>
+      <div class="progress"><div id="gc-bar"></div></div>
+      <dl class="stats" id="gc-stats"></dl>
+      <div class="gc-error" id="gc-error" hidden></div>
+      <pre class="gc-preview" id="gc-preview"></pre>
+    </div>
+
+    <!-- help -->
+    <div class="tabpane" id="tab-about" role="tabpanel">
+      <h2>How to use</h2>
+      <ol>
+        <li><b>printer.cfg</b>: change a value. Errors show at once. Click <i>Save &amp; restart</i> to load it into the printer. With errors, the printer does not start (same as Klipper).</li>
+        <li><b>Console</b>: send G-code. Start with <code>G28</code> (home), then <code>QUAD_GANTRY_LEVEL</code>, then <code>G1 X100 Y100 Z10 F6000</code>.</li>
+        <li><b>G-code file</b>: open a sliced file or make a test cube. Click <i>Run file</i>. Use the slider under the 3D view to step through the print.</li>
+        <li><b>3D view</b>: drag to turn, pinch or scroll to zoom, right-drag (two fingers) to move.</li>
+      </ol>
+      <h2>What is real and what is a model</h2>
+      <ul>
+        <li>Config errors, homing rules, range checks, extrude checks and macro templates copy Klipper rules and error text.</li>
+        <li>Print time is an estimate (no look-ahead). Heaters and probe values are a simple model.</li>
+        <li>Real Klipper code in the browser is the next step of the project.</li>
+      </ul>
+      <h2>Privacy and safety</h2>
+      <p>This is a static page. It has no server, no account and no tracking. Your config and files stay in this browser (local storage).</p>
+      <h2>License</h2>
+      <p>GPL-3.0. Stock config based on the Voron Design config (GPL-3.0). 3D view uses three.js (MIT).</p>
+    </div>
+  </section>
+
+  <section class="view">
+    <div class="canvas" id="viewer"></div>
+    <div class="viewbar">
+      <button id="v-play" title="Play the moves">▶</button>
+      <input type="range" id="v-slider" min="0" max="0" value="0" aria-label="Show moves up to">
+      <span id="v-label" class="vlabel">0 / 0</span>
+    </div>
+    <div class="viewbar small">
+      <label><input type="checkbox" id="v-travel" checked> Travel moves</label>
+      <label>Color
+        <select id="v-color"><option value="layer">by height</option><option value="speed">by speed</option></select>
+      </label>
+      <button id="v-reset">Reset view</button>
+      <button id="v-clear">Clear path</button>
+    </div>
+  </section>
+</main>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

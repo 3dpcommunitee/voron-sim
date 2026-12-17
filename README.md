@@ -1,2 +1,49 @@
-# voron-sim
-voron-sim
+# Voron 2.4 350 Simulator
+
+A free simulator of a stock **Voron 2.4 350** printer that runs **Klipper**, in your web browser.
+No install, no account, no server. Your files stay on your computer.
+
+**Use it:** https://3dpcommunitee.github.io/voron-sim/
+
+## What it does
+
+- **printer.cfg editor** with a checker. It shows errors and warnings as you type, with the same error text that Klipper gives. Click an error to go to the line.
+- **Console**. Send G-code (`G28`, `QUAD_GANTRY_LEVEL`, `G1 X100 F6000`, `M109 S240` ...). Your `[gcode_macro]` macros run too (Jinja templates are supported).
+- **G-code file runner**. Open a sliced file, or make a test cube. It runs in the virtual printer, stops at the first error (like Klipper), and gives print time and filament used.
+- **3D view** of all moves. Use the slider to step through the print. Color by height or speed.
+- **Learn an error**: short examples of common Klipper errors (move before home, out of range, cold extrude, too much plastic ...).
+- Works on phones (the Android app comes later).
+
+## What is real and what is a model
+
+| Part | Status |
+|---|---|
+| Config parser and checks | Copies Klipper rules and error text for the common sections |
+| Homing, range, extrude checks | Copies Klipper rules and error text |
+| Macros (Jinja templates) | Safe subset of Jinja (no `eval`) |
+| Print time | Estimate. No look-ahead, so it is a little high |
+| Heaters, probe, QGL | Simple models |
+| Real Klipper code in the browser | Planned (Pyodide / WebAssembly) |
+
+## Run it on your computer
+
+Any static web server works. Example:
+
+```
+python3 -m http.server 8000
+```
+
+Then open http://localhost:8000. (Opening `index.html` as a file does not work, because browsers block JavaScript modules from `file://`.)
+
+## Tests
+
+```
+node tests/run.mjs
+```
+
+## License
+
+GPL-3.0 (see `LICENSE`).
+The stock config is based on the Voron Design `Voron2_Octopus_Config.cfg` (GPL-3.0).
+The 3D view uses [three.js](https://threejs.org) (MIT, see `vendor/THREE-LICENSE.txt`).
+This project is not made by or connected to Voron Design or the Klipper project.
