@@ -160,7 +160,64 @@ function fillLines(region, angleDeg, spacing, phase = 0) {
   return out;
 }
 
-// Order line segments: always take the nearest free end next (zig-zag), from `pos`.
+// Gyroid infill: the curves where sin x cos y + sin y cos z + sin z cos x = 0 at this z,
+// as polylines, clipped to `region`. `period` = mm for one full wave.
+function gyroidLines(region, z, period) {
+  if (!region.length) return [];
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const p of region) for (const q of p) {
+    if (q.X < minX) minX = q.X; if (q.X > maxX) maxX = q.X;
+    if (q.Y < minY) minY = q.Y; if (q.Y > maxY) maxY = q.Y;
+  }
+  const k = 2 * Math.PI / period;
+  const zz = z * k;
+  const x0 = minX / SCALE - 1, x1 = maxX / SCALE + 1, y0 = minY / SCALE - 1, y1 = maxY / SCALE + 1;
+  const step = period / 24;
+  const paths = [];
+  // solve a cos(y) + b sin(y) = c for y, along x
+  const b = Math.cos(zz), sz = Math.sin(zz);
+  const kMin = Math.floor(y0 * k / (2 * Math.PI)) - 1, kMax = Math.ceil(y1 * k / (2 * Math.PI)) + 1;
+  for (const sign of [1, -1]) {
+    for (let kk = kMin; kk <= kMax; kk++) {
+      let cur = [];
+      for (let x = x0; x <= x1 + step; x += step) {
+        const xx = x * k, a = Math.sin(xx), c = -sz * Math.cos(xx);
+        const R = Math.hypot(a, b);
+        const r = R > 1e-9 ? c / R : 2;
+        if (Math.abs(r) > 1) { if (cur.length > 1) paths.push(cur); cur = []; continue; }
+        const yy = Math.atan2(b, a) + sign * Math.acos(r) + 2 * Math.PI * kk;
+        const y = yy / k;
+        if (y < y0 - period || y > y1 + period) { if (cur.length > 1) paths.push(cur); cur = []; continue; }
+        cur.push({ X: Math.round(x * SCALE), Y: Math.round(y * SCALE) });
+      }
+      if (cur.length > 1) paths.push(cur);
+    }
+  }
+  return clipOpen(paths, region);
+}
+
+// Clip open polylines to a region. Result: arrays [x0,y0,x1,y1,...] in mm.
+function clipOpen(paths, region) {
+  if (!paths.length) return [];
+  const c = new C.Clipper();
+  c.AddPaths(paths, PT.ptSubject, false);
+  c.AddPaths(region, PT.ptClip, true);
+  const tree = new C.PolyTree();
+  c.Execute(CT.ctIntersection, tree, PFT.pftNonZero, PFT.pftNonZero);
+  const out = [];
+  for (const p of C.Clipper.OpenPathsFromPolyTree(tree)) {
+    if (p.length < 2) continue;
+    const a = [];
+    for (const q of p) a.push(q.X / SCALE, q.Y / SCALE);
+    let len = 0;
+    for (let i = 2; i < a.length; i += 2) len += Math.hypot(a[i] - a[i - 2], a[i + 1] - a[i - 1]);
+    if (len >= 0.3) out.push(a);
+  }
+  return out;
+}
+
+// Order lines / polylines ([x0,y0,x1,y1,...]): always take the nearest free end next
+// (zig-zag), from `pos`. A polyline may be turned around.
 function orderLines(lines, pos) {
   const out = [];
   const used = new Uint8Array(lines.length);
@@ -169,16 +226,20 @@ function orderLines(lines, pos) {
     let best = -1, bestD = Infinity, flip = false;
     for (let i = 0; i < lines.length; i++) {
       if (used[i]) continue;
-      const l = lines[i];
-      const d1 = (l[0] - px) ** 2 + (l[1] - py) ** 2, d2 = (l[2] - px) ** 2 + (l[3] - py) ** 2;
+      const l = lines[i], n = l.length;
+      const d1 = (l[0] - px) ** 2 + (l[1] - py) ** 2, d2 = (l[n - 2] - px) ** 2 + (l[n - 1] - py) ** 2;
       if (d1 < bestD) { bestD = d1; best = i; flip = false; }
       if (d2 < bestD) { bestD = d2; best = i; flip = true; }
     }
     used[best] = 1;
-    const l = lines[best];
-    const seg = flip ? [l[2], l[3], l[0], l[1]] : l;
-    out.push(seg);
-    px = seg[2]; py = seg[3];
+    let l = lines[best];
+    if (flip) {
+      const r = [];
+      for (let i = l.length - 2; i >= 0; i -= 2) r.push(l[i], l[i + 1]);
+      l = r;
+    }
+    out.push(l);
+    px = l[l.length - 2]; py = l[l.length - 1];
   }
   return out;
 }
@@ -213,9 +274,15 @@ class Writer {
   travel(x, y) {
     const d = Math.hypot(x - this.x, y - this.y);
     if (d < 0.01) return;
-    if (d > this.s.retractMinTravel) this.retract();
+    let hop = 0;
+    if (d > this.s.retractMinTravel) {
+      this.retract();
+      hop = this.s.zHop > 0 ? this.s.zHop : 0;
+    }
+    if (hop) { this.line(`G1 Z${(this.z + hop).toFixed(3)}${this.feed(this.s.zSpeed)}`); this.time += hop / this.s.zSpeed; }
     this.line(`G1 X${x.toFixed(3)} Y${y.toFixed(3)}${this.feed(this.s.travelSpeed)}`);
     this.time += d / this.s.travelSpeed;
+    if (hop) { this.line(`G1 Z${this.z.toFixed(3)}${this.feed(this.s.zSpeed)}`); this.time += hop / this.s.zSpeed; }
     this.x = x; this.y = y;
   }
   moveZ(z) {
@@ -223,17 +290,22 @@ class Writer {
     this.time += Math.abs(z - this.z) / this.s.zSpeed;
     this.z = z;
   }
-  extrude(x, y, width, height, speed) {
+  extrude(x, y, width, height, speed, flow = 1) {
     const d = Math.hypot(x - this.x, y - this.y);
     if (d < 0.005) return;
     this.unretract();
     // Slic3r/Orca line shape: rectangle with round sides
     const areaMm2 = (width - height) * height + Math.PI * (height / 2) ** 2;
-    const e = d * areaMm2 / this.filArea;
+    const e = d * areaMm2 / this.filArea * flow;
     this.e += e;
     this.line(`G1 X${x.toFixed(3)} Y${y.toFixed(3)} E${e.toFixed(5)}${this.feed(speed)}`);
     this.time += d / speed;
     this.x = x; this.y = y;
+  }
+  // open line or polyline [x0,y0,x1,y1,...]
+  polyline(l, width, height, speed, flow = 1) {
+    if (Math.hypot(l[0] - this.x, l[1] - this.y) > 0.01) this.travel(l[0], l[1]);
+    for (let i = 2; i < l.length; i += 2) this.extrude(l[i], l[i + 1], width, height, speed, flow);
   }
   // closed loop, starts at index `start`
   loop(path, start, width, height, speed) {
@@ -247,9 +319,23 @@ class Writer {
   }
 }
 
-// seam: the point at the back (largest Y), like Orca "aligned/back"
+// seam (where each wall loop starts): 'back' = largest Y (like Orca "back"),
+// 'nearest' = closest to the nozzle, 'random' = a different place each layer.
+let seamMode = 'back', seamPos = [0, 0], seamSeed = 1;
 function seamIndex(path) {
   let best = 0;
+  if (seamMode === 'random') {
+    seamSeed = (seamSeed * 16807) % 2147483647;
+    return seamSeed % path.length;
+  }
+  if (seamMode === 'nearest') {
+    let bd = Infinity;
+    for (let i = 0; i < path.length; i++) {
+      const d = (path[i].X / SCALE - seamPos[0]) ** 2 + (path[i].Y / SCALE - seamPos[1]) ** 2;
+      if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+  }
   for (let i = 1; i < path.length; i++) {
     if (path[i].Y > path[best].Y || (path[i].Y === path[best].Y && path[i].X < path[best].X)) best = i;
   }
@@ -346,8 +432,53 @@ export function slice(tris, userSettings = {}, progress = () => {}) {
     if (i % 20 === 0) progress(0.4 + 0.2 * i / L, 'Finding top and bottom surfaces');
   }
 
+  // ---------------------------------------------------------------- supports
+  // Overhang = the part of a layer that sticks out more than the angle allows over the
+  // layer below. Support goes down from there (with a gap of 1 layer under the model and
+  // an XY gap beside it) until it reaches the bed, or the model (if "everywhere").
+  const support = new Array(L).fill(null).map(() => ({ body: [], iface: [] }));
+  if (s.supportEnable === 'on' && L > 2) {
+    progress(0.6, 'Making supports');
+    const allow = s.layerHeight / Math.tan(Math.max(5, Math.min(85, s.supportAngle)) * Math.PI / 180);
+    const over = new Array(L).fill(null).map(() => []);
+    for (let i = 1; i < L; i++) {
+      // thin rings from round surfaces add up as the support goes down, so keep them
+      const o = diff(layers[i].region, offset(layers[i - 1].region, allow));
+      if (area(o) > 0.02) over[i] = o;
+    }
+    const gap = 1; // layers between support top and the model
+    const xyGap = s.supportXYGap;
+    let shadow = [];
+    const shadows = [];
+    if (s.supportBuildPlateOnly === 'on') {
+      for (let i = 0; i < L; i++) { shadows.push(shadow); shadow = union(shadow, layers[i].region); }
+    }
+    const S = new Array(L + 2).fill(null).map(() => []);
+    for (let i = L - 1; i >= 0; i--) {
+      const above = i + 1 + gap < L ? over[i + 1 + gap] : [];
+      let a = union(S[i + 1], above);
+      if (!a.length) continue;
+      a = diff(a, offset(layers[i].region, xyGap));
+      if (s.supportBuildPlateOnly === 'on' && shadows[i] && shadows[i].length) a = diff(a, offset(shadows[i], xyGap));
+      // close small gaps between the rings, drop crumbs
+      a = offset(offset(a, 0.3), -0.3);
+      S[i] = area(a) > 0.5 ? a : [];
+      if (i % 20 === 0) progress(0.6 + 0.05 * (L - i) / L, 'Making supports');
+    }
+    for (let i = 0; i < L; i++) {
+      if (!S[i].length) continue;
+      const iface = s.supportInterfaceLayers > 0
+        ? diff(S[i], S.slice(i + 1, i + 1 + s.supportInterfaceLayers).reduce((acc, x, k) => (k === 0 ? x : inter(acc, x)), []))
+        : [];
+      support[i].iface = area(iface) > 0.3 ? iface : [];
+      support[i].body = support[i].iface.length ? diff(S[i], support[i].iface) : S[i];
+    }
+  }
+
   // ---------------------------------------------------------------- G-code
-  progress(0.6, 'Writing G-code');
+  progress(0.65, 'Writing G-code');
+  seamMode = s.seamPosition || 'back';
+  seamSeed = 12345;
   const W = new Writer(s);
   const firstTemp = s.firstLayerNozzleTemp || s.nozzleTemp, firstBed = s.firstLayerBedTemp || s.bedTemp;
   W.line('; generated by Voron Sim slicer (runs in your browser, OrcaSlicer-style principles)');
@@ -356,6 +487,8 @@ export function slice(tris, userSettings = {}, progress = () => {}) {
   W.line(`; wall_loops = ${s.wallLoops}, top_shell_layers = ${s.topLayers}, bottom_shell_layers = ${s.bottomLayers}`);
   W.line(`; sparse_infill_density = ${s.infillDensity}%, sparse_infill_pattern = ${s.infillPattern}`);
   W.line(`; filament_type = ${s.material}, nozzle_temperature = ${s.nozzleTemp}, bed_temperature = ${s.bedTemp}`);
+  W.line(`; enable_support = ${s.supportEnable}, support_on_build_plate_only = ${s.supportBuildPlateOnly}, support_threshold_angle = ${s.supportAngle}`);
+  W.line(`; brim_width = ${s.brimWidth}, ironing = ${s.ironing}, seam_position = ${s.seamPosition}, wall_sequence = ${s.wallOrder}, z_hop = ${s.zHop}`);
   W.line('; HEADER_STATS');
   W.line(`M140 S${firstBed} ; start bed heating`);
   W.line('M104 S150 ; preheat nozzle (no ooze)');
@@ -402,6 +535,34 @@ export function slice(tris, userSettings = {}, progress = () => {}) {
       pos = [W.x, W.y];
     }
 
+    // brim: loops around the outside of each part on the first layer
+    if (first && s.brimWidth > 0) {
+      W.setType('Brim');
+      const outers = ly.islands.map((is) => is.poly[0]);
+      const n = Math.max(1, Math.round(s.brimWidth / ly.sp));
+      for (let k = n - 1; k >= 0; k--) {
+        const b = offset(union(outers), ly.w / 2 + k * ly.sp, JT.jtRound);
+        for (const p of b) if (C.Clipper.Area(p) > 0) W.loop(p, seamIndex(p), ly.w, ly.h, sp(s.outerWallSpeed));
+      }
+      pos = [W.x, W.y];
+    }
+
+    // support for this layer (printed before the model, like Orca)
+    const sup = support[i];
+    if (sup.body.length || sup.iface.length) {
+      const body = offset(sup.body, -ly.w / 2);
+      if (body.length) {
+        W.setType('Support');
+        for (const l of orderLines(fillLines(body, s.supportAngleLines || 0, s.supportSpacing), pos)) W.polyline(l, ly.w, ly.h, sp(s.supportSpeed));
+      }
+      const iface = offset(sup.iface, -ly.w / 2);
+      if (iface.length) {
+        W.setType('Support interface');
+        for (const l of orderLines(fillLines(iface, 90, ly.sp * 1.4), [W.x, W.y])) W.polyline(l, ly.w, ly.h, sp(s.supportInterfaceSpeed));
+      }
+      pos = [W.x, W.y];
+    }
+
     // islands, nearest first
     const todo = ly.islands.slice();
     while (todo.length) {
@@ -412,8 +573,12 @@ export function slice(tris, userSettings = {}, progress = () => {}) {
         if (d < bd) { bd = d; bi = k; }
       });
       const is = todo.splice(bi, 1)[0];
-      // walls: inner walls first, outer wall last (Orca default "inner/outer")
-      for (let k = is.walls.length - 1; k >= 0; k--) {
+      // walls: inner walls first, outer wall last (Orca default "inner/outer"),
+      // or the outer wall first ("outer/inner", better size accuracy)
+      seamPos = [W.x, W.y];
+      const order = is.walls.map((_, k) => k);
+      if (s.wallOrder !== 'outer-inner') order.reverse();
+      for (const k of order) {
         W.setType(k === 0 ? 'Outer wall' : 'Inner wall');
         const speed = sp(k === 0 ? s.outerWallSpeed : s.innerWallSpeed);
         for (const p of is.walls[k]) W.loop(p, seamIndex(p), ly.w, ly.h, speed);
@@ -422,13 +587,10 @@ export function slice(tris, userSettings = {}, progress = () => {}) {
       pos = [W.x, W.y];
       const shrink = -(ly.sp / 2) + s.infillOverlap * ly.sp; // line centres inside the fill area
       const angle = (i % 2 ? -1 : 1) * 45;
-      const doLines = (region, type, lines, speed) => {
+      const doLines = (region, type, lines, speed, flow = 1) => {
         if (!lines.length) return;
         W.setType(type);
-        for (const l of orderLines(lines, pos)) {
-          if (Math.hypot(l[0] - W.x, l[1] - W.y) > 0.01) W.travel(l[0], l[1]);
-          W.extrude(l[2], l[3], ly.w, ly.h, speed);
-        }
+        for (const l of orderLines(lines, pos)) W.polyline(l, ly.w, ly.h, speed, flow);
         pos = [W.x, W.y];
       };
       if (first) {
@@ -444,6 +606,8 @@ export function slice(tris, userSettings = {}, progress = () => {}) {
           } else if (s.infillPattern === 'triangles') {
             const g = 3 * ly.sp / d;
             lines = fillLines(sparseArea, 0, g).concat(fillLines(sparseArea, 60, g), fillLines(sparseArea, -60, g));
+          } else if (s.infillPattern === 'gyroid') {
+            lines = gyroidLines(sparseArea, ly.z, 2 * ly.sp / d * 1.6);
           } else {
             lines = fillLines(sparseArea, angle, ly.sp / d);
           }
@@ -453,6 +617,11 @@ export function slice(tris, userSettings = {}, progress = () => {}) {
         doLines(solidArea, 'Internal solid infill', fillLines(solidArea, angle, ly.sp), s.solidInfillSpeed);
         const topArea = offset(is.top, shrink);
         doLines(topArea, 'Top surface', fillLines(topArea, angle, ly.sp), s.topSurfaceSpeed);
+        // ironing: go over the top surface again with very little plastic to make it smooth
+        if (s.ironing === 'on' && is.top.length) {
+          const ironArea = offset(is.top, -ly.w);
+          doLines(ironArea, 'Ironing', fillLines(ironArea, angle + 90, s.ironingSpacing), s.ironingSpeed, s.ironingFlow / 100);
+        }
       }
     }
     if (i % 10 === 0) progress(0.6 + 0.38 * i / L, `Writing G-code (layer ${i + 1} of ${L})`);

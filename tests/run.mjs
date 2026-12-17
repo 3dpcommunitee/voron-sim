@@ -134,6 +134,18 @@ test('slicer: object outside the bed is refused', () => {
   assert.throws(() => slice(boxTris(340, 10, 360, 30, 5), {}), /outside the build volume/);
 });
 
+test('slicer: supports under an overhang, brim, gyroid and ironing', () => {
+  const col = boxTris(170, 170, 180, 180, 10), slab = boxTris(160, 170, 190, 180, 13);
+  // slab only from z 10 to 13
+  for (let i = 2; i < slab.length; i += 3) slab[i] = slab[i] === 0 ? 10 : slab[i];
+  const t = new Float32Array(col.length + slab.length); t.set(col); t.set(slab, col.length);
+  const off = slice(t, {});
+  assert.ok(!off.gcode.includes(';TYPE:Support'));
+  const on = slice(t, { supportEnable: 'on', brimWidth: 3, infillPattern: 'gyroid', ironing: 'on', zHop: 0.4 });
+  for (const ty of ['Support', 'Support interface', 'Brim', 'Ironing']) assert.ok(on.gcode.includes(';TYPE:' + ty), ty);
+  const p = newPrinter();
+  for (const line of on.gcode.split('\n')) p.runLine(line);
+});
 test('line types from Orca, Prusa and Cura comments', () => {
   assert.equal(featureOfName('Outer wall'), 1);
   assert.equal(featureOfName('External perimeter'), 1);

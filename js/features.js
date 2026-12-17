@@ -17,6 +17,7 @@ export const FEATURES = [
   { code: 11, label: 'Support', color: 0x00c853, names: ['support', 'support material'] },
   { code: 12, label: 'Support interface', color: 0x007e33, names: ['support interface', 'support material interface', 'support-interface'] },
   { code: 13, label: 'Custom (purge, start)', color: 0x6d8ab0, names: ['custom', 'wipe tower', 'prime tower'] },
+  { code: 14, label: 'Ironing', color: 0xf8bbd0, names: ['ironing'] },
 ];
 
 const BY_NAME = new Map();
@@ -25,6 +26,7 @@ for (const f of FEATURES) for (const n of f.names || []) BY_NAME.set(n, f.code);
 export function featureOfName(name) {
   const n = name.trim().toLowerCase();
   if (BY_NAME.has(n)) return BY_NAME.get(n);
+  if (n.includes('ironing')) return 14;
   if (n.includes('support') && n.includes('interface')) return 12;
   if (n.includes('support')) return 11;
   if (n.includes('overhang')) return 3;

@@ -272,7 +272,7 @@ select.wide { width: 100%; }
 }
 .proc-group { margin: 12px 0 6px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .6px; color: #00ae42; font-weight: 600; }
 .proc-group:first-child { margin-top: 0; }
-.proc-grid { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; }
+.proc-grid { display: grid; grid-template-columns: 1fr 160px; gap: 6px 10px; align-items: center; }
 .proc-grid label { font-size: 13px; color: var(--text); }
 .proc-input { display: flex; align-items: center; gap: 6px; }
 .proc-input input { width: 76px; }
