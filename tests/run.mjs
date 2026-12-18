@@ -157,6 +157,15 @@ test('line types from Orca, Prusa and Cura comments', () => {
   assert.deepEqual([f[2], f[4]], [2, 6]);
 });
 
+const { addMissingSections } = await import('../js/default-config.js');
+test('old saved printer.cfg gets the sections Mainsail needs', () => {
+  const old = DEFAULT_CONFIG.split(/\n(?=\[virtual_sdcard\])/)[0];
+  assert.ok(!old.includes('[pause_resume]'));
+  const r = addMissingSections(old);
+  for (const s of ['[virtual_sdcard]', '[pause_resume]', '[display_status]', '[gcode_macro PAUSE]', '[gcode_macro RESUME]', '[gcode_macro CANCEL_PRINT]']) assert.ok(r.text.includes(s), s);
+  assert.ok(!checkConfig(r.text).problems.some((p) => p.severity === 'error'));
+  assert.equal(addMissingSections(DEFAULT_CONFIG).added.length, 0);
+});
 const { swapBoard, detectBoard } = await import('../js/boards.js');
 test('board swap: Leviathan and Spider pins, driver type, and back', () => {
   assert.equal(detectBoard(DEFAULT_CONFIG).id, 'octopus');

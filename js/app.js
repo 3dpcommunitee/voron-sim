@@ -1,5 +1,5 @@
 // Main page logic: dashboard, console, files, config editor, and the 3D playback.
-import { DEFAULT_CONFIG } from './default-config.js';
+import { DEFAULT_CONFIG, addMissingSections } from './default-config.js';
 import { BOARDS, swapBoard, detectBoard } from './boards.js';
 import { checkConfig, printerSettings } from './config.js';
 import { VirtualPrinter, GcodeError } from './printer.js';
@@ -66,7 +66,14 @@ const text = $('cfg-text');
 const gutter = $('cfg-gutter');
 let lastCheck = null;
 
-function loadStoredConfig() { try { return localStorage.getItem(STORE_KEY) || DEFAULT_CONFIG; } catch { return DEFAULT_CONFIG; } }
+function loadStoredConfig() {
+  let v = null;
+  try { v = localStorage.getItem(STORE_KEY); } catch { /* private mode */ }
+  if (!v) return DEFAULT_CONFIG;
+  const r = addMissingSections(v);
+  if (r.added.length) setTimeout(() => logLine(`printer.cfg: added ${r.added.length} missing sections that Mainsail needs: ${r.added.join(' ')}`), 0);
+  return r.text;
+}
 function storeConfig(v) { try { localStorage.setItem(STORE_KEY, v); } catch { /* private mode */ } }
 
 function renderGutter(problems) {
@@ -152,9 +159,10 @@ $('cfg-open').addEventListener('change', async (e) => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
   if (f.size > 2 * 1024 * 1024) { logLine('!! That file is too big for a printer.cfg (over 2 MB).', 'error'); return; }
-  text.value = await f.text(); runCheck();
+  text.value = addMissingSections(await f.text()).text; runCheck();
 });
 $('cfg-download').addEventListener('click', () => download('printer.cfg', text.value));
+$('board-dl').addEventListener('click', () => download('printer.cfg', text.value));
 
 // ================================================================ board swap (Machine page)
 function renderBoard() {

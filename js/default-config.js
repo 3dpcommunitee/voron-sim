@@ -390,3 +390,26 @@ gcode:
     M107                                     ; turn off fan
     RESTORE_GCODE_STATE NAME=STATE_PRINT_END MOVE=0
 `;
+
+// Sections that Mainsail and the sample prints need. An old printer.cfg saved in the browser
+// (from an earlier version) may not have them: add the missing ones from the stock config.
+const NEEDED = ['virtual_sdcard', 'pause_resume', 'display_status', 'exclude_object', 'gcode_macro pause',
+  'gcode_macro resume', 'gcode_macro cancel_print', 'gcode_macro park', 'gcode_macro g32',
+  'gcode_macro clean_nozzle', 'gcode_macro print_start', 'gcode_macro print_end'];
+export function addMissingSections(cfg) {
+  const have = new Set([...cfg.matchAll(/^\[([^\]]+)\]/gm)].map((m) => m[1].trim().toLowerCase().replace(/\s+/g, ' ')));
+  const lines = DEFAULT_CONFIG.split('\n');
+  const blocks = [];
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(/^\[([^\]]+)\]/);
+    if (!m) continue;
+    const name = m[1].trim().toLowerCase().replace(/\s+/g, ' ');
+    if (!NEEDED.includes(name) || have.has(name)) continue;
+    let j = i + 1;
+    while (j < lines.length && !/^\[/.test(lines[j]) && !/^#{5,}/.test(lines[j])) j++;
+    blocks.push(lines.slice(i, j).join('\n').replace(/\n+$/, ''));
+  }
+  if (!blocks.length) return { text: cfg, added: [] };
+  const text = cfg.replace(/\n*$/, '\n') + '\n# Added by the simulator: sections that Mainsail needs (were missing)\n' + blocks.join('\n\n') + '\n';
+  return { text, added: blocks.map((b) => b.split('\n')[0]) };
+}

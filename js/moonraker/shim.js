@@ -105,6 +105,23 @@
     });
   };
 
+  // ---------------------------------------------------------------- downloads
+  // Mainsail downloads a file with window.open(url). The simulated files are not on a server,
+  // so get the file from the simulated Moonraker and save it as a download.
+  var realOpen = window.open.bind(window);
+  window.open = function (url) {
+    var u = String(url || '');
+    if (!isSim(u) || u.indexOf('/server/files/') < 0) return realOpen.apply(window, arguments);
+    window.fetch(u).then(function (r) { return r.blob(); }).then(function (blob) {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = decodeURIComponent(u.split('?')[0].split('/').pop());
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+    });
+    return null;
+  };
+
   // ---------------------------------------------------------------- XMLHttpRequest
   var RealXHR = window.XMLHttpRequest;
   function SimXHR() {

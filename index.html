@@ -471,6 +471,7 @@
           <div class="board-row">
             <select id="board-pick" aria-label="Controller board"></select>
             <button class="btn primary" id="board-swap">Swap board</button>
+            <button class="btn" id="board-dl">Download printer.cfg</button>
           </div>
           <p class="muted" id="board-info"></p>
           <details id="board-changes-box" hidden><summary id="board-changes-sum"></summary><ul class="board-changes" id="board-changes"></ul></details>
@@ -487,7 +488,7 @@
             <button id="cfg-real" class="btn" title="Start the real Klipper host software (in your browser) with this printer.cfg">Check with real Klipper</button>
             <button id="cfg-reset" class="btn" title="Put back the stock Voron 2.4 350 config">Stock config</button>
             <label class="btn filebtn">Open file<input type="file" id="cfg-open" accept=".cfg,.txt,text/plain"></label>
-            <button id="cfg-download" class="btn">Download</button>
+            <button id="cfg-download" class="btn">Download printer.cfg</button>
           </div>
           <div class="editor">
             <pre class="gutter" id="cfg-gutter" aria-hidden="true"></pre>
