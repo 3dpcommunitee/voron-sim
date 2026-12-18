@@ -30,10 +30,10 @@
   #toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: #333; padding: 8px 14px; border-radius: 4px; opacity: 0; transition: opacity .2s; pointer-events: none; }
   #toast.on { opacity: 1; }
   @media (max-width: 760px) {
-    /* phone: 3D on top (smaller), colors below in their own scroll area, so a finger on the
+    /* phone: 3D on top (60%), colors below in their own scroll area, so a finger on the
        colors scrolls the list and a finger on the printer turns the printer */
     html, body { overflow: hidden; }
-    .wrap { grid-template-columns: 1fr; grid-template-rows: 40% 60%; height: 100%; }
+    .wrap { grid-template-columns: 1fr; grid-template-rows: 60% 40%; height: 100%; }
     #view { min-height: 0; }
     .vbtns { left: 6px; bottom: 6px; }
     .vbtns button { padding: 4px 8px; font-size: 12px; }
