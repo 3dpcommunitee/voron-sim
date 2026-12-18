@@ -520,6 +520,7 @@ export class PrinterModel {
 export const COSMETIC_PRINTERS = {
   v24: { name: 'Voron 2.4 (350)' },
   trident: { name: 'Voron Trident (250)', file: 'trident250.vsm.gz' },
+  v0: { name: 'Voron 0.2', file: 'v0.vsm.gz' },
 };
 export async function loadStillPrinter(id) {
   const p = COSMETIC_PRINTERS[id];

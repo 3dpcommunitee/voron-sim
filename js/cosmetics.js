@@ -1,6 +1,7 @@
 // Cosmetics page: a still 3D Voron 2.4 350 with color pickers for the printed parts,
 // extrusions, rails, motors and panels. Colors are kept in localStorage ('voronsim.cosmetics'),
 // so the simulator (same site) uses them too. A share link keeps the colors in the URL hash.
+import * as THREE from '../vendor/three.bundle.min.js';
 import { Viewer } from './viewer.js';
 import { COSMETIC_PARTS, COSMETIC_PRESETS, COSMETIC_DEFAULT, COSMETIC_PRINTERS, setCosmetics, loadStillPrinter } from './printer-model.js';
 
@@ -27,7 +28,18 @@ setCosmetics(colors);
 const park = () => viewer.setToolhead(175, 175, 60);
 park();
 setTimeout(park, 1500); setTimeout(park, 4000); // after the CAD meshes load
+// camera for a still model: front view, far enough to see all of it
+function fitStill() {
+  if (!still) return;
+  const box = new THREE.Box3().setFromObject(still);
+  const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+  const d = Math.max(sz.x, sz.z) * 1.9;
+  viewer.camera.position.set(c.x, c.y - d, c.z + d * 0.22);
+  viewer.controls.target.copy(c);
+  viewer.controls.update(); viewer.render();
+}
 const front = () => {
+  if (still) { fitStill(); return; }
   viewer.camera.position.set(175, -1250, 420);
   viewer.controls.target.set(175, 200, 170);
   viewer.controls.update(); viewer.render();
@@ -84,7 +96,7 @@ $('c-png').addEventListener('click', () => {
 $('c-reset').addEventListener('click', () => viewer.resetCamera());
 $('c-front').addEventListener('click', front);
 // printer picker: Voron 2.4 (the simulator model) or a still model of another Voron
-let still = null;
+var still = null;
 const panelsStill = () => { if (still) { for (const m of still.userData.glass) m.visible = $('c-glass').checked; for (const m of still.userData.panel) m.visible = $('c-opaque').checked; viewer.render(); } };
 for (const [id, p] of Object.entries(COSMETIC_PRINTERS)) { const o = document.createElement('option'); o.value = id; o.textContent = p.name; $('c-printer').append(o); }
 async function pickPrinter(id) {
@@ -93,9 +105,11 @@ async function pickPrinter(id) {
   if (id !== 'v24') {
     $('c-printer').disabled = true;
     try { still = await loadStillPrinter(id); if (still) viewer.scene.add(still); } catch (e) { toast('Could not load the model: ' + e.message); }
+    fitStill();
     $('c-printer').disabled = false;
     panelsStill();
   }
+  if (id === 'v24') front();
   viewer.render();
   try { localStorage.setItem('voronsim.cosmetics.printer', id); } catch { /* ignore */ }
 }
