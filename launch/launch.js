@@ -22,6 +22,11 @@
   var pct = goal ? Math.min(100, (raised / goal) * 100) : 0;
   $("fill").style.width = Math.max(pct, raised > 0 ? 2 : 0) + "%";
 
+  // Supporters wall
+  var names = (c.SUPPORTERS || []).filter(function (n) { return typeof n === "string" && n.trim(); });
+  names.forEach(function (n) { var li = document.createElement("li"); li.textContent = n.trim().slice(0, 40); $("wall").appendChild(li); });
+  if (names.length) $("wall-empty").hidden = true;
+
   // Donate buttons
   var url = (c.DONATE_URL || "").trim();
   var name = (c.PLATFORM_NAME || "").trim();

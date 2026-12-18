@@ -52,6 +52,8 @@ You need: an email address, a phone, your bank account and routing number, and y
    `PLATFORM_NAME: "GoFundMe",`
 5. Click **Commit changes**. After about 1 minute the page shows the new link.
 6. When money comes in, change `RAISED_USD` and `BACKERS` the same way.
+7. To show supporter names on the supporters wall, add them to `SUPPORTERS`, like this: `SUPPORTERS: ["mira_k", "Anonymous"],`. Ask each person first if they want their name shown.
+8. The simulator's Donate button reads the same `DONATE_URL`, so you set the link only one time.
 
 The launch page is at: https://3dpcommunitee.github.io/voron-sim/launch/
 
@@ -82,6 +84,8 @@ The launch page is at: https://3dpcommunitee.github.io/voron-sim/launch/
 7. Put the link in `launch/config.js` the same way (step 4), with `PLATFORM_NAME: "Kickstarter",`.
 
 ## 7. Before you share the link
+
+- Ready-to-post text for Reddit, Discord, Facebook and X is in `launch/SOCIAL-POSTS.md`.
 
 - Read the "What do backers get?" answer on the launch page (`launch/index.html`, FAQ). Change it if your rewards are different.
 - Check the cost table in `launch/index.html`. Change the prices if your parts list is different. The total must match `GOAL_USD` in `config.js`.
