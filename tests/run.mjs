@@ -166,6 +166,10 @@ test('old saved printer.cfg gets the sections Mainsail needs', () => {
   assert.ok(!checkConfig(r.text).problems.some((p) => p.severity === 'error'));
   assert.equal(addMissingSections(DEFAULT_CONFIG).added.length, 0);
 });
+const { execFileSync } = await import('node:child_process');
+test('web pages have the current module versions (run tools/stamp_modules.py)', () => {
+  execFileSync('python3', [new URL('../tools/stamp_modules.py', import.meta.url).pathname, '--check']);
+});
 const { swapBoard, detectBoard } = await import('../js/boards.js');
 test('board swap: Leviathan and Spider pins, driver type, and back', () => {
   assert.equal(detectBoard(DEFAULT_CONFIG).id, 'octopus');
