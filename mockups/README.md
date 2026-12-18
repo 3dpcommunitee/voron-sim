@@ -18,7 +18,9 @@ Open it: https://3dpcommunitee.github.io/voron-sim/mockups/
 | About and rules | How it works, rules, safety, the printer, how the real site keeps the printer safe |
 | Donor month | Banner on Live and Print queue. For the first month after the build only supporters send and vote on prints (checked queue only). A mock gift makes you a supporter; a demo button switches between viewer and supporter. Moderators can turn it on or off |
 | Safety and air | Live page panel with Home Assistant sensors: smoke, heat, chamber, VOC, PM2.5, Nevermore, power, energy, UPS, fire suppression, automations |
-| Moderator | What a moderator sees: approve or reject files, chat tools, pause/resume/cancel/emergency stop, action log |
+| Build stream | Supporters-only live build (locked for viewers), past streams, build log from unboxing to donor month |
+| Supporters | Supporters wall (no amounts, anonymous allowed), weekly thank-you print |
+| Moderator | What a moderator sees: approve or reject files, chat tools, pause/resume/cancel/emergency stop, action log, "Test smoke alarm" demo (power cut, Klipper shutdown, UPS, alerts) and "finish this print now" (the top voted file prints next) |
 
 ## How it is made
 

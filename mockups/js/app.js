@@ -63,7 +63,7 @@ function route() {
   for (const x of pages) $('#page-' + x).hidden = x !== page;
   $$('#tabs a').forEach(a => a.classList.toggle('active', a.dataset.page === page));
   render[page] && render[page]();
-  if (page === 'live' && cam) cam.paused = false;
+  if (page === 'live') { const c = $('#chat-log'); setTimeout(() => { c.scrollTop = c.scrollHeight; }, 0); }
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
@@ -136,7 +136,7 @@ let cam = null;
 async function startCamera() {
   try {
     const { CameraSim, VIEWS } = await import('./camera.js');
-    cam = new CameraSim($('#cam-canvas'), { filamentColor: D.NOW.color });
+    cam = new CameraSim($('#cam-canvas'), { filamentColor: D.NOW.color, onDone: printDone });
     cam.speed = +$('#cam-speed').value;
     await cam.load('../prints/' + D.NOW.file, 0.38);
     $('#cam-loading').hidden = true;
@@ -347,6 +347,53 @@ function donated(who, pool, amt, msg, fake = false) {
   const p = (location.hash || '#live').slice(1);
   if (p !== 'live' && render[p]) render[p]();
 }
+
+// ---------- PRINT DONE: the top voted file prints next ----------
+const COLORS = [0xff7a1a, 0x8a8d92, 0x1d1f2a, 0x138c8c, 0xc8161d];
+async function printDone() {
+  const doneName = D.NOW.name;
+  addChat({ u: 'klippy', t: `Print done: ${doneName}. Next up: the top voted file. Bed cool down and the moderator clears the plate (about 10 minutes, skipped in the demo).`, don: true });
+  D.GALLERY.unshift({ name: doneName, file: D.NOW.thumb, date: today(), hours: +(cam.g.total / 3600).toFixed(1), grams: D.NOW.grams, votes: D.NOW.votes, result: 'Good', went: 'Kept on the shelf' });
+  const next = sortedQueue()[0];
+  if (!next) return;
+  D.QUEUE.splice(D.QUEUE.indexOf(next), 1);
+  Object.assign(D.NOW, { file: next.file + '.gcode.gz', name: next.name, by: next.by, votes: votes(next.id, next.votes), thumb: next.file, grams: next.grams, color: COLORS[Math.floor(Math.random() * COLORS.length)] });
+  D.NOW.colorName = 'Polymaker ABS';
+  renderNowCard(); renderNext();
+  const p = (location.hash || '#live').slice(1);
+  render[p] && render[p]();
+  toast(`Now printing: <b>${esc(next.name)}</b> (${votes(next.id, next.votes)} votes)`);
+  cam.setFilamentColor(D.NOW.color);
+  await cam.load('../prints/' + D.NOW.file, 0);
+  cam.paused = false;
+  addChat({ u: 'klippy', t: `Print started: ${next.name}, sent by ${next.by}.` });
+}
+$('#finish-now').onclick = () => { if (cam && cam.g) { cam.simTime = cam.g.total - 0.5; cam.paused = false; logMod('Demo: finish print now'); } };
+
+// ---------- SAFETY ALARM DEMO ----------
+let alarmTimers = [];
+function setMon(id, patch) { const m = MON.find(x => x.id === id); if (m) Object.assign(m, patch); }
+$('#alarm-test').onclick = () => {
+  logMod('TEST: smoke alarm started');
+  const steps = [
+    [0, () => { setMon('smoke', { value: 'SMOKE FOUND', ok: false }); addChat({ u: 'klippy', t: 'ALARM (test): smoke detector tripped.', don: true }); }],
+    [800, () => { setMon('power', { value: 0 }); setMon('ha', { value: 'Automation ran: power cut', ok: false }); if (cam) cam.paused = true;
+      $('#st-chip').textContent = 'Shutdown'; $('#st-chip').className = 'chip err'; logMod('Home Assistant: smart plug OFF (printer power cut)'); }],
+    [1500, () => { setMon('ups', { value: 'Pi + Home Assistant on battery, 97%', ok: true }); logMod('Klipper: shutdown, heaters off'); }],
+    [2200, () => { setMon('fire', { value: 'Armed, ready to fire at 68 °C', ok: true }); logMod('Alert sent to 3 moderators (phone + chat)'); }],
+  ];
+  $('#alarm-bar').hidden = false; $('#cam-alarm').hidden = false;
+  alarmTimers = steps.map(([t, f]) => setTimeout(() => { f(); tickMonitor(); }, t));
+};
+$('#alarm-reset').onclick = () => {
+  alarmTimers.forEach(clearTimeout);
+  for (const m of D.MONITOR) setMon(m.id, { value: m.value, ok: m.ok });
+  $('#alarm-bar').hidden = true; $('#cam-alarm').hidden = true;
+  $('#st-chip').textContent = 'Printing'; $('#st-chip').className = 'chip ok';
+  if (cam) cam.paused = false;
+  logMod('Alarm reset after a person checked the printer');
+  tickMonitor();
+};
 
 // ---------- QUEUE ----------
 function renderQueue() {

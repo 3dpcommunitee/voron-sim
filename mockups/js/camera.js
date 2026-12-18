@@ -244,6 +244,7 @@ export class CameraSim {
     this.built = 0;
     this.moveIdx = 0;
     this.simTime = g.total * startFraction;
+    this.doneSent = false;
     this.advance(true);
     this.ready = true;
     return g;
@@ -254,7 +255,11 @@ export class CameraSim {
     const g = this.g;
     if (!g) return;
     while (this.moveIdx < g.n && g.t[this.moveIdx + 1] <= this.simTime) this.moveIdx++;
-    if (this.moveIdx >= g.n) { this.simTime = 0; this.moveIdx = 0; this.mesh.count = 0; this.built = 0; return; }
+    if (this.moveIdx >= g.n) {
+      this.moveIdx = g.n - 1; this.simTime = g.total;
+      if (!this.doneSent) { this.doneSent = true; this.paused = true; if (this.opts.onDone) this.opts.onDone(); else { this.simTime = 0; this.moveIdx = 0; this.mesh.count = 0; this.built = 0; this.paused = false; this.doneSent = false; } }
+      return;
+    }
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3();
     const Z = new THREE.Vector3(0, 0, 1);
     const start = this.mesh.count;

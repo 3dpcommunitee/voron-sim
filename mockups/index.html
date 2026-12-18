@@ -33,6 +33,7 @@
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.7 7.6 1 12c1.7 4.4 6 7.5 11 7.5s9.3-3.1 11-7.5c-1.7-4.4-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></symbol>
 </svg>
 
+<div class="alarm-bar" id="alarm-bar" hidden>SAFETY ALARM: smoke found. Home Assistant cut the printer power. The print is stopped. A moderator is on the way. (Demo test)</div>
 <div class="mockbar">MOCKUP. Sample data only. No real money moves. The camera is a simulation, not a real printer.</div>
 
 <header class="top">
@@ -88,6 +89,7 @@
           <button class="icon-btn" id="cam-full" title="Full screen" aria-label="Full screen"><svg><use href="#i-full"/></svg></button>
         </div>
         <div class="toast-zone" id="toasts"></div>
+        <div class="cam-alarm" id="cam-alarm" hidden><b>SAFETY STOP</b><span>Smoke found. Power is off. Moderators are told.</span><small>TEST (mockup)</small></div>
       </div>
 
       <div class="status-grid">
@@ -426,6 +428,9 @@
           <button class="btn" data-mod="Start next from queue">Start next from queue</button>
           <button class="btn" data-mod="Lights on/off">Lights on/off</button>
           <button class="btn danger" data-mod="EMERGENCY STOP">Emergency stop</button>
+          <button class="btn" id="alarm-test">Test smoke alarm (demo)</button>
+          <button class="btn" id="alarm-reset">Reset after alarm</button>
+          <button class="btn" id="finish-now">Demo: finish this print now</button>
         </div>
         <a class="small-link" href="../#mainsail">Open full Mainsail (moderators only)</a>
       </div>
