@@ -25,6 +25,7 @@ const M = {
   belt: new THREE.MeshStandardMaterial({ color: 0x0c0c0c, roughness: 0.9 }),
   fan: new THREE.MeshStandardMaterial({ color: 0x18191c, metalness: 0.2, roughness: 0.6 }),
   ptfe: new THREE.MeshStandardMaterial({ color: 0xe8e8e8, roughness: 0.5 }),
+  chain: new THREE.MeshStandardMaterial({ color: 0x161719, metalness: 0.1, roughness: 0.7 }),
   logoDark: new THREE.MeshStandardMaterial({ color: 0x5a0c10, roughness: 0.8 }),
   pcb: new THREE.MeshStandardMaterial({ color: 0x1f5135, metalness: 0.2, roughness: 0.6 }),
   panel: new THREE.MeshStandardMaterial({ color: 0x16171a, metalness: 0.1, roughness: 0.8, side: THREE.DoubleSide }),
@@ -209,6 +210,7 @@ export class PrinterModel {
       delete ga.belt; // the CAD belts are fixed in one place: use moving belts (makeBelts)
       this.gantry.add(group(ga));
       this.makeBelts();
+      this.makeChains();
       this.xBeam.add(group(xb));
       if (this.panelsOn !== undefined) this.setPanels(this.panelsOn, this.opaqueOn);
       // Z belts at the CAD positions: a loop (2 strands) from the pulley at the bottom to the gantry
@@ -228,6 +230,43 @@ export class PrinterModel {
 
   // CoreXY A and B belts (from the CAD belt path, 350 size). Belt runs on the gantry sides change
   // length when the X beam moves in Y; the runs on the X beam move with the beam.
+  // Cable chains (bought 10x11 chains, plain black: not a printed part). A chain is one fixed
+  // end, a straight run, a half circle and a run to the moving end. The bend moves half as far
+  // as the moving end, like a real chain. X chain: XY joint -> toolhead. Y chain: gantry -> X beam.
+  makeChains() {
+    const PITCH = 15.5;
+    const mk = (parent, o) => {
+      const r = (o.zHigh - o.zLow) / 2, zc = (o.zLow + o.zHigh) / 2;
+      const n = Math.ceil((o.S + Math.PI * r) / PITCH) + 1;
+      const geo = new THREE.BoxGeometry(o.axis === 'x' ? PITCH * 0.92 : 18, o.axis === 'x' ? 18 : PITCH * 0.92, 11);
+      const inst = new THREE.InstancedMesh(geo, M.chain, n);
+      inst.frustumCulled = false;
+      parent.add(inst);
+      const mat = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+      const ax = o.axis === 'x' ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+      return (end) => {
+        const bend = (o.fixed + end - o.S) / 2;
+        const L1 = o.fixed - bend, arc = Math.PI * r, L2 = Math.max(0, end - bend);
+        const total = L1 + arc + L2;
+        for (let i = 0; i < n; i++) {
+          const d = Math.min(total, (i + 0.5) * PITCH);
+          let sPos, z, th = 0;
+          if (d < L1) { sPos = o.fixed - d; z = o.zLow; }
+          else if (d < L1 + arc) { th = (d - L1) / r; sPos = bend - r * Math.sin(th); z = zc - r * Math.cos(th); }
+          else { sPos = bend + (d - L1 - arc); z = o.zHigh; th = Math.PI; }
+          if (o.axis === 'x') p.set(sPos, o.c, z); else p.set(o.c, sPos, z);
+          q.setFromAxisAngle(ax, o.axis === 'x' ? -th : th);
+          mat.compose(p, q, one);
+          inst.setMatrixAt(i, mat);
+        }
+        inst.instanceMatrix.needsUpdate = true;
+      };
+    };
+    // values from the Voron 2.4 CAD (see tools/build_frame350.py), stretched to the 350 size
+    this.chainX = mk(this.xBeam, { axis: 'x', c: 0, zLow: 17.1, zHigh: 63.1, fixed: 353, S: 411 });
+    this.chainY = mk(this.gantry, { axis: 'y', c: 420, zLow: 17.6, zHigh: 64.6, fixed: 386, S: 420 });
+  }
+
   makeBelts() {
     const W = 6, T = 1.6; // belt width (z) and thickness
     const run = (parent, x0, y0, x1, y1, z) => {
@@ -461,6 +500,7 @@ export class PrinterModel {
         else r.set(r.x, yb + 6, r.x, this.beltR);
       }
     }
+    if (this.chainX) { this.chainX(x - 4); this.chainY(y + 54); }
     for (const b of this.zBelts) {
       const top = this.gantry.position.z + (b.topOffset || 0);
       b.mesh.scale.z = Math.max(1, top - b.bottom);

@@ -17,7 +17,8 @@ BEAM_Y = 183.0; BEAM_Z = 77.9      # X beam centre in the CAD
 OFF = -2.0                          # CAD bed (0..254) -> printer coordinates
 
 SKIP = [r'/Controllers \(1\):1/(Spider|S6|SKR|GTR|Duet)', r'/Skirt:.*/(250|300)( \(\d+\))?:1$',
-        r'IGUS Z Chain', r'/Bottom Panel:', r'Mini12864 Assembly', r'PTFE Guide Tube', r'/X Carriage:']
+        r'IGUS Z Chain', r'/Bottom Panel:', r'Mini12864 Assembly', r'PTFE Guide Tube', r'/X Carriage:',
+        r'/X_Cable_Chain:', r'/Y Cable Chain:']   # cable chains: made at run time so they move (makeChains)
 
 def material(n):
     leaf = n.split('/')[-1] if not n.split('/')[-1].startswith('=>') else n.split('/')[-2]
