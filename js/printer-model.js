@@ -175,6 +175,7 @@ export class PrinterModel {
       if (this.onChange) this.onChange();
     } catch (e) {
       console.warn('Voron CAD meshes not loaded, using basic shapes:', e);
+      if (typeof window !== 'undefined' && window.__simError) window.__simError('Toolhead/bed 3D model did not load: ' + (e && e.message));
     }
     this.loadFrameCad();
   }
@@ -225,6 +226,7 @@ export class PrinterModel {
       if (this.onChange) this.onChange();
     } catch (e) {
       console.warn('Voron frame CAD not loaded, using basic shapes:', e);
+      if (typeof window !== 'undefined' && window.__simError) window.__simError('Frame 3D model did not load: ' + (e && e.message));
     }
   }
 

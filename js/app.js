@@ -1012,6 +1012,7 @@ try {
   viewer.onTick = () => refreshAll();
 } catch (e) {
   console.error(e);
+  window.__simError?.('3D view could not start: ' + e.message);
   $('viewer').textContent = '3D view is not available in this browser (WebGL is off). The rest of the simulator works.';
 }
 setSpeedUI();
@@ -1026,19 +1027,20 @@ try {
     getConfig: () => text.value,
   });
   if (lastSettings) preview.configure(lastSettings);
-} catch (e) { console.error('Preview page failed', e); }
+} catch (e) { console.error('Preview page failed', e); window.__simError?.('Preview page failed: ' + e.message); }
 try {
   prep = initPrepare({
     size: bedSize, log: logLine,
     onSliced: (name, gcode) => { const f = addFile(name, gcode); showPage('preview'); preview?.load(name, gcode, f); },
     openFiles: () => showPage('files'),
   });
-} catch (e) { console.error('Prepare page failed', e); }
+} catch (e) { console.error('Prepare page failed', e); window.__simError?.('Prepare page failed: ' + e.message); }
 renderFiles();
 loadStoredFiles();
 loadSamples();
 initOrcaShell();
 showPage(location.hash.slice(1) || 'home');
+window.__simStarted = true;
 
 // The printer clock runs while nothing plays, so heaters warm up and cool down.
 let lastTick = performance.now();
