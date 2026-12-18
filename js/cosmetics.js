@@ -3,7 +3,7 @@
 // so the simulator (same site) uses them too. A share link keeps the colors in the URL hash.
 import * as THREE from '../vendor/three.bundle.min.js';
 import { Viewer } from './viewer.js';
-import { COSMETIC_PARTS, COSMETIC_PRESETS, COSMETIC_DEFAULT, COSMETIC_PRINTERS, setCosmetics, loadStillPrinter } from './printer-model.js';
+import { COSMETIC_PARTS, SB_PIECES, COSMETIC_PRESETS, COSMETIC_DEFAULT, COSMETIC_PRINTERS, setCosmetics, loadStillPrinter } from './printer-model.js';
 
 const KEY = 'voronsim.cosmetics';
 const $ = (id) => document.getElementById(id);
@@ -12,6 +12,8 @@ function fromHash() {
   const h = new URLSearchParams(location.hash.slice(1));
   const c = {};
   for (const [k] of COSMETIC_PARTS) { const v = h.get(k); if (v && /^[0-9a-f]{6}$/i.test(v)) c[k] = '#' + v.toLowerCase(); }
+  for (const [id] of SB_PIECES) { const v = h.get('sb_' + id); if (v && /^[0-9a-f]{6}$/i.test(v)) c['sb_' + id] = '#' + v.toLowerCase(); }
+  if (h.get('split') === '1') c.thSplit = true;
   return Object.keys(c).length ? c : null;
 }
 function load() {
@@ -64,9 +66,44 @@ for (const [k, label, help] of COSMETIC_PARTS) {
   $('c-parts').append(row);
   pickers[k] = { inp, code };
 }
+// Split toolhead: one color picker for each printed piece of the Stealthburner and Clockwork.
+// Off: the pieces go back to the toolhead main / accent colors (the piece colors are kept for next time).
+const sbPickers = {};
+const sbBase = (d) => colors[d === 'accent' ? 'thAccent' : 'thMain'];
+for (const [id, label, d] of SB_PIECES) {
+  const k = 'sb_' + id;
+  const row = document.createElement('label'); row.className = 'part';
+  const inp = document.createElement('input'); inp.type = 'color';
+  const b = document.createElement('b'); b.textContent = label;
+  const code = document.createElement('code');
+  b.append(code);
+  const sm = document.createElement('small'); sm.textContent = d === 'accent' ? 'Starts as the toolhead accent color' : 'Starts as the toolhead main color';
+  inp.addEventListener('input', () => { colors[k] = inp.value; code.textContent = inp.value; apply(); });
+  row.append(inp, b, sm);
+  $('c-sb-parts').append(row);
+  sbPickers[id] = { inp, code, d };
+}
+function showSplit() {
+  $('c-split').checked = !!colors.thSplit;
+  $('c-sb-parts').hidden = !colors.thSplit;
+  for (const [id, p] of Object.entries(sbPickers)) { const v = colors['sb_' + id] || sbBase(p.d); p.inp.value = v; p.code.textContent = v; }
+}
+$('c-split').addEventListener('change', () => {
+  colors.thSplit = $('c-split').checked;
+  // first time on: every piece starts at its main / accent color
+  if (colors.thSplit) for (const [id, p] of Object.entries(sbPickers)) if (!colors['sb_' + id]) colors['sb_' + id] = sbBase(p.d);
+  showSplit(); apply();
+});
+// on the still printers (Trident, V0) the toolhead is one model: split works on the Voron 2.4 only
+const splitAvail = (id) => { $('c-split-row').hidden = id !== 'v24'; $('c-sb-parts').hidden = id !== 'v24' || !colors.thSplit; };
+showSplit();
 function setAll(c) {
-  colors = { ...COSMETIC_DEFAULT, ...c };
+  const split = colors.thSplit;
+  colors = { ...COSMETIC_DEFAULT, ...c, thSplit: split };
   for (const [k, p] of Object.entries(pickers)) { p.inp.value = colors[k]; p.code.textContent = colors[k]; }
+  // a preset or the default: the pieces follow the new main / accent colors
+  for (const [id, p] of Object.entries(sbPickers)) colors['sb_' + id] = sbBase(p.d);
+  showSplit();
   apply();
 }
 
@@ -80,6 +117,7 @@ function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add(
 $('c-share').addEventListener('click', async () => {
   const h = new URLSearchParams();
   for (const [k] of COSMETIC_PARTS) h.set(k, colors[k].slice(1));
+  if (colors.thSplit) { h.set('split', '1'); for (const [id] of SB_PIECES) if (colors['sb_' + id]) h.set('sb_' + id, colors['sb_' + id].slice(1)); }
   h.set('printer', $('c-printer').value);
   let base = location.href.split('#')[0];
   try { if (window.top !== window && window.top.location.origin === location.origin) base = new URL('cosmetics.html', location.href).href; } catch { /* other origin */ }
@@ -102,6 +140,7 @@ for (const [id, p] of Object.entries(COSMETIC_PRINTERS)) { const o = document.cr
 async function pickPrinter(id) {
   if (still) { viewer.scene.remove(still); still = null; }
   viewer.model.root.visible = id === 'v24';
+  splitAvail(id);
   if (id !== 'v24') {
     $('c-printer').disabled = true;
     try { still = await loadStillPrinter(id); if (still) viewer.scene.add(still); } catch (e) { toast('Could not load the model: ' + e.message); }

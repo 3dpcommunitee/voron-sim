@@ -34,14 +34,40 @@ const M = {
 };
 M.thMain = M.black.clone(); // toolhead printed parts (main / accent)
 M.thAccent = M.red.clone();
+// Stealthburner + Clockwork 2.5 printed pieces (tools/build_stealthburner.py names them "p:<id>").
+// With "split toolhead" on, each piece has its own color (key 'sb_<id>'); off, main / accent.
+export const SB_PIECES = [
+  ['body', 'Main body (shroud)', 'main'],
+  ['front', 'Printhead front', 'main'],
+  ['rear', 'Printhead rear', 'main'],
+  ['ledcarrier', 'LED carrier and mask', 'main'],
+  ['xcarriage', 'X carriage', 'main'],
+  ['cwbody', 'Clockwork main body', 'main'],
+  ['motorplate', 'Clockwork motor plate', 'main'],
+  ['cover', 'Cable cover', 'main'],
+  ['anchor', 'Umbilical / chain anchor', 'main'],
+  ['guidler', 'Guidler', 'accent'],
+  ['latch', 'Latch', 'accent'],
+  ['shuttle', 'Shuttle', 'accent'],
+  ['small', 'PCB spacer and filament sensor brackets', 'accent'],
+];
+M.sb = Object.fromEntries(SB_PIECES.map(([id, , d]) => [id, (d === 'accent' ? M.thAccent : M.thMain).clone()]));
+let sbSplit = null; // the last split choice: null = off
+function syncPieces() {
+  for (const [id, , d] of SB_PIECES) {
+    const v = sbSplit && sbSplit['sb_' + id];
+    if (v && /^#[0-9a-f]{6}$/i.test(v)) M.sb[id].color.set(v);
+    else M.sb[id].color.copy(d === 'accent' ? M.thAccent.color : M.thMain.color);
+  }
+}
 
 // Cosmetics: the colors people can change. Printed parts follow the Voron-2 STL names
 // ("[a]_" files are accent, the rest primary). Values are '#rrggbb'.
 export const COSMETIC_PARTS = [
   ['primary', 'Printed parts (primary)', 'Most printed parts: skirts, A/B drives, XY joints, Z drives, Z joints, idlers, clips, brackets'],
   ['accent', 'Printed parts (accent)', 'Voron "[a]_" files: belt tensioners and guards, Z belt clips, Z drive base plates, fan grills, endstop pods, cable cover, logo'],
-  ['thMain', 'Toolhead (main)', 'Stealthburner and Clockwork printed body'],
-  ['thAccent', 'Toolhead (accent)', 'Stealthburner accent parts (LED diffuser cover, latch and cover parts)'],
+  ['thMain', 'Toolhead (main)', 'Stealthburner and Clockwork printed body. Tick "Split toolhead" for a color for each piece'],
+  ['thAccent', 'Toolhead (accent)', 'Clockwork accent parts: guidler, latch, shuttle, PCB spacer, filament sensor brackets'],
   ['frame', 'Extrusions (frame)', '2020 aluminium extrusions: black or silver are common'],
   ['rail', 'Linear rails', 'MGN9 / MGN12 rails: steel, or black (DLC / coated)'],
   ['motor', 'Stepper motors', 'Motor cases'],
@@ -63,6 +89,8 @@ export function setCosmetics(c) {
     if (!c || !/^#[0-9a-f]{6}$/i.test(c[k] || '')) continue;
     for (const m of mats) m.color.set(c[k]);
   }
+  if (c) sbSplit = c.thSplit ? c : null;
+  syncPieces();
   // the logo letters: accent face, darker sides
   M.logoDark.color.copy(M.red.color).multiplyScalar(0.45);
 }
@@ -163,7 +191,7 @@ export class PrinterModel {
         ptfe: M.ptfe, led: this.ledMat,
       };
       const th = new THREE.Group();
-      for (const [name, geo] of Object.entries(sb)) th.add(new THREE.Mesh(geo, mats[name] || M.black));
+      for (const [name, geo] of Object.entries(sb)) th.add(new THREE.Mesh(geo, name.startsWith('p:') ? (M.sb[name.slice(2)] || this.thMain) : (mats[name] || M.black)));
       this.toolheadSimple.visible = false;
       this.toolhead.add(th);
       const plate = new THREE.Mesh(bed.bed, M.bed);
@@ -306,6 +334,7 @@ export class PrinterModel {
   setToolheadColors(name) {
     const c = TOOLHEAD_COLORS[name] || TOOLHEAD_COLORS.voron;
     this.thMain.color.setHex(c[0]); this.thAccent.color.setHex(c[1]);
+    syncPieces();
     if (this.onChange) this.onChange();
   }
 
