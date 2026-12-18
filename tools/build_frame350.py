@@ -17,7 +17,7 @@ BEAM_Y = 183.0; BEAM_Z = 77.9      # X beam centre in the CAD
 OFF = -2.0                          # CAD bed (0..254) -> printer coordinates
 
 SKIP = [r'/Controllers \(1\):1/(Spider|S6|SKR|GTR|Duet)', r'/Skirt:.*/(250|300)( \(\d+\))?:1$',
-        r'IGUS Z Chain', r'Mini12864 Assembly', r'PTFE Guide Tube', r'/X Carriage:']
+        r'IGUS Z Chain', r'/Bottom Panel:', r'Mini12864 Assembly', r'PTFE Guide Tube', r'/X Carriage:']
 
 def material(n):
     leaf = n.split('/')[-1] if not n.split('/')[-1].startswith('=>') else n.split('/')[-2]
@@ -47,8 +47,29 @@ def group(n):
 def stretch(v, axis, split):
     v = v.copy(); v[v[:, axis] > split, axis] += GROW; return v
 
+# Small sub assemblies (for example the exhaust fan) move as one block, so their parts stay
+# together: bounding box of each assembly at path depth 3.
+ASM = {}
+for _x in info.values():
+    if not _x.get('keep', True) or any(re.search(_s, _x['name']) for _s in SKIP): continue
+    _b = np.array(_x['bb'], dtype=float)
+    for _d in (2, 3):
+        _k = '/'.join(_x['name'].split('/')[:_d])
+        if _k in ASM: ASM[_k] = np.concatenate([np.minimum(ASM[_k][:3], _b[:3]), np.maximum(ASM[_k][3:], _b[3:])])
+        else: ASM[_k] = _b
+
+def asm_box(n):
+    for _d in (2, 3):
+        ab = ASM.get('/'.join(n.split('/')[:_d]))
+        if ab is not None and np.all(ab[3:] - ab[:3] < 250):
+            return ab
+    return None
+
 def place(n, v):
     lo, hi = v.min(0), v.max(0); c = (lo + hi) / 2; ext = hi - lo
+    ab = asm_box(n)
+    if ab is not None and material(n) not in ('frame', 'belt', 'steel', 'glass', 'panel'):
+        lo, hi = ab[:3], ab[3:]; c = (lo + hi) / 2; ext = hi - lo
     g = group(n)
     v = v.copy()
     long_part = material(n) in ('frame', 'belt', 'steel', 'glass', 'panel', 'ptfe') or 'Bed Supports' in n
