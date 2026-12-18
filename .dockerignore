@@ -6,3 +6,4 @@ kit/printer_data/
 !js/
 !vendor/three.bundle.min.js
 !models/
+**/__pycache__/

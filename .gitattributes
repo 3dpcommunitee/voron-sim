@@ -1,0 +1,11 @@
+# The download kit runs these files inside Linux: keep LF line endings on Windows too.
+*.sh text eol=lf
+*.py text eol=lf
+*.conf text eol=lf
+*.cfg text eol=lf
+*.json text eol=lf
+kit/** text eol=lf
+*.gz binary
+*.png binary
+*.wasm binary
+*.zip binary

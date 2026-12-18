@@ -304,3 +304,5 @@ select.wide { width: 100%; }
 
 .donate{display:block;margin:12px 10px;padding:8px 10px;border-radius:6px;background:#2a1d1d;color:#ff8a80;font-size:12px;text-align:center;text-decoration:none;border:1px solid #5a2a2a}
 .donate:hover{background:#3a2222;color:#ffb4ab}
+.kitlink{display:block;margin:12px 10px 0;padding:8px 10px;border-radius:6px;background:#1d2633;color:#90caf9;font-size:12px;text-align:center;text-decoration:none;border:1px solid #2b3d55}
+.kitlink:hover{background:#243247}
