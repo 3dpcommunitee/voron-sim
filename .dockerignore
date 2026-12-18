@@ -1,0 +1,8 @@
+# Only the files the download kit (kit/Dockerfile) needs
+*
+!kit/
+kit/printer_data/
+!camera.html
+!js/
+!vendor/three.bundle.min.js
+!models/

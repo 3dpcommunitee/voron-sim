@@ -6,6 +6,10 @@
 const ROOT = '/home/pi/printer_data';
 // Donate link shown in the Mainsail side bar (same file as kit/config/.theme/navi.json)
 const NAVI_JSON = JSON.stringify([{ title: 'Support the community printer', href: 'https://3dpcommunitee.github.io/voron-sim/launch/#money', target: '_blank', position: 90, icon: 'M12,21.35L10.55,20.03C5.4,15.36 2,12.27 2,8.5C2,5.41 4.42,3 7.5,3C9.24,3 10.91,3.81 12,5.08C13.09,3.81 14.76,3 16.5,3C19.58,3 22,5.41 22,8.5C22,12.27 18.6,15.36 13.45,20.03L12,21.35Z' }]);
+// Simulated chamber camera: camera.html draws the 3D scene from the camera place.
+const CAMERA = { name: 'Chamber', location: 'printer', service: 'iframe', enabled: true, icon: 'mdiWebcam', target_fps: 15, target_fps_idle: 5,
+  stream_url: new URL('../../camera.html', import.meta.url).href, snapshot_url: '', flip_horizontal: false, flip_vertical: false, rotation: 0,
+  aspect_ratio: '16:9', extra_data: {}, source: 'config', uid: 'sim-chamber-camera' };
 const DB_KEY = 'voronsim.moonraker.db';
 const HIST_KEY = 'voronsim.moonraker.history';
 const VERSION = 'v0.9.3-sim';
@@ -427,7 +431,8 @@ export class MoonrakerSim {
       case 'server.logs.rollover': return { rolled_over: [], failed: {} };
       case 'server.announcements.list': return { entries: [], feeds: [] };
       case 'server.announcements.feeds': return { feeds: [] };
-      case 'server.webcams.list': return { webcams: [] };
+      case 'server.webcams.list': return { webcams: [CAMERA] };
+      case 'server.webcams.get_item': return { webcam: CAMERA };
       case 'server.job_queue.status': return { queued_jobs: [], queue_state: 'ready' };
       case 'server.extensions.list': return { agents: [] };
       case 'server.sensors.list': return { sensors: {} };

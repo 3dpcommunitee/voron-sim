@@ -385,6 +385,17 @@ $('v-travel').addEventListener('change', (e) => viewer && viewer.setTravelVisibl
 $('v-model').addEventListener('change', (e) => viewer && viewer.setModelVisible(e.target.checked));
 $('v-color').addEventListener('change', (e) => { if (viewer) { viewer.colorMode = e.target.value; const t = viewer.time, p = viewer.playing; syncView(); viewer.showTime(t); if (p) viewer.play(false); } });
 $('v-reset').addEventListener('click', () => viewer && viewer.resetCamera());
+$('v-cam').addEventListener('click', () => viewer && viewer.cameraView());
+{
+  const th = localStorage.getItem('voronsim.toolheadColors') || 'voron';
+  $('v-th').value = th;
+  $('v-th').addEventListener('change', (e) => {
+    localStorage.setItem('voronsim.toolheadColors', e.target.value);
+    if (viewer) viewer.model.setToolheadColors(e.target.value);
+  });
+}
+// Chamber camera for the Mainsail webcam (camera.html in an iframe asks for it)
+window.__voronCamera = { attach: (canvas) => viewer.attachCamera(canvas) };
 $('v-focus').addEventListener('click', focusPrint);
 
 function focusPrint() {
@@ -949,6 +960,7 @@ $('cfg-real').addEventListener('click', () => checkWithRealKlipper($('cfg-real-o
 // ================================================================ start
 try {
   viewer = new Viewer($('viewer'));
+  viewer.model.setToolheadColors(localStorage.getItem('voronsim.toolheadColors') || 'voron');
   if (new URLSearchParams(location.search).has('debug')) window.__sim = { viewer, get printer() { return printer; }, get prep() { return prep; } };
   viewer.onTick = () => refreshAll();
 } catch (e) {

@@ -12,7 +12,7 @@ ARG MAINSAIL_URL=https://github.com/mainsail-crew/mainsail/releases/download/v2.
 
 ENV DEBIAN_FRONTEND=noninteractive
 # Optional extra CA certificates (for networks with a TLS proxy). Usually empty.
-COPY extra-ca/ /usr/local/share/ca-certificates/extra/
+COPY kit/extra-ca/ /usr/local/share/ca-certificates/extra/
 RUN sed -i 's#http://#https://#g' /etc/apt/sources.list.d/ubuntu.sources \
  && (ls /usr/local/share/ca-certificates/extra/*.crt >/dev/null 2>&1 \
      && printf 'Acquire::https::CaInfo "/usr/local/share/ca-certificates/extra/%s";\n' $(cd /usr/local/share/ca-certificates/extra && ls *.crt | head -1) > /etc/apt/apt.conf.d/99extra-ca || true) \
@@ -42,11 +42,16 @@ RUN mkdir -p /home/pi/mainsail && curl -fsSL -o /tmp/mainsail.zip ${MAINSAIL_URL
  && unzip -q /tmp/mainsail.zip -d /home/pi/mainsail && rm /tmp/mainsail.zip
 
 # The simulated BTT Octopus board
-COPY mcu-sim/ /home/pi/mcu-sim/
-COPY config/ /home/pi/default-config/
-COPY nginx.conf /etc/nginx/sites-available/default
-COPY supervisord.conf /etc/supervisor/conf.d/voron-sim.conf
-COPY start.sh /usr/local/bin/start.sh
+COPY kit/mcu-sim/ /home/pi/mcu-sim/
+COPY kit/config/ /home/pi/default-config/
+COPY kit/nginx.conf /etc/nginx/sites-available/default
+COPY kit/supervisord.conf /etc/supervisor/conf.d/voron-sim.conf
+COPY kit/start.sh /usr/local/bin/start.sh
+# simulated chamber camera (the same 3D model as the browser version)
+COPY camera.html /home/pi/camera/camera.html
+COPY js/ /home/pi/camera/js/
+COPY vendor/three.bundle.min.js /home/pi/camera/vendor/three.bundle.min.js
+COPY models/ /home/pi/camera/models/
 RUN chmod +x /usr/local/bin/start.sh && chown -R pi:pi /home/pi && chmod 755 /home/pi
 
 EXPOSE 80 7125

@@ -14,7 +14,7 @@ const M = {
   frameEdge: new THREE.MeshStandardMaterial({ color: 0x2a2e36, metalness: 0.5, roughness: 0.5 }),
   rail: new THREE.MeshStandardMaterial({ color: 0xb8bec8, metalness: 0.9, roughness: 0.25 }),
   bed: new THREE.MeshStandardMaterial({ color: 0x8d96a3, metalness: 0.8, roughness: 0.35 }),
-  pei: new THREE.MeshStandardMaterial({ color: 0x9c7a3c, metalness: 0.15, roughness: 0.85 }),
+  pei: new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.35, roughness: 0.6 }),
   black: new THREE.MeshStandardMaterial({ color: 0x24262b, metalness: 0.1, roughness: 0.55 }),
   red: new THREE.MeshStandardMaterial({ color: 0xd2232a, metalness: 0.05, roughness: 0.5 }),
   motor: new THREE.MeshStandardMaterial({ color: 0x2b2f36, metalness: 0.6, roughness: 0.4 }),
@@ -29,6 +29,27 @@ const M = {
   panel: new THREE.MeshStandardMaterial({ color: 0x16171a, metalness: 0.1, roughness: 0.8, side: THREE.DoubleSide }),
   glass: new THREE.MeshStandardMaterial({ color: 0x9fb4c8, metalness: 0.1, roughness: 0.05, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }),
 };
+
+export const TOOLHEAD_COLORS = { voron: [0x24262b, 0xd2232a], 'orange-blue': [0xf26a1b, 0x2a62d6], 'black-blue': [0x24262b, 0x2a62d6], 'grey-red': [0x8b9099, 0xd2232a] };
+
+// Textured PEI sheet (gray powder coat with small spots), made at run time (no image file).
+function peiTexture() {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = '#7d8088'; g.fillRect(0, 0, 512, 512);
+  const img = g.getImageData(0, 0, 512, 512), d = img.data;
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < d.length; i += 4) {
+    const v = (rnd() - 0.5) * 70 + (rnd() < 0.04 ? 60 : 0);
+    d[i] += v; d[i + 1] += v; d[i + 2] += v + 2;
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 4);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
 
 function box(w, d, h, mat, x = 0, y = 0, z = 0) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, d, h), mat);
@@ -49,6 +70,9 @@ function extrusion(a, b, size = 20) {
   return m;
 }
 
+M.pei.map = peiTexture();
+if (!M.pei.map) M.pei.color.setHex(0x80838b);
+
 export class PrinterModel {
   constructor(size = [350, 350, 310], onChange = null) {
     this.size = size;
@@ -57,6 +81,8 @@ export class PrinterModel {
     this.endstopMats = {};
     this.basicFrame = []; // basic shapes that the CAD frame replaces
     this.glassMeshes = [];
+    this.thMain = M.black.clone(); // toolhead print colors (main / accent), see setToolheadColors
+    this.thAccent = M.red.clone();
     this.cad = false;
     this.build();
     this.loadCad();
@@ -69,7 +95,7 @@ export class PrinterModel {
       const [sb, bed] = await Promise.all([
         loadVsm(MODEL_URL + 'stealthburner.vsm.gz'), loadVsm(MODEL_URL + 'bed350.vsm.gz')]);
       const mats = {
-        black: M.black, red: M.red, fan: M.fan, metal: M.alu, steel: M.rail, motor: M.motor,
+        black: this.thMain, red: this.thAccent, fan: M.fan, metal: M.alu, steel: M.rail, motor: M.motor,
         ptfe: M.ptfe, led: this.ledMat,
       };
       const th = new THREE.Group();
@@ -129,6 +155,13 @@ export class PrinterModel {
     } catch (e) {
       console.warn('Voron frame CAD not loaded, using basic shapes:', e);
     }
+  }
+
+  // Printed part colors of the toolhead. 'voron' = black / red, 'orange-blue' = orange / blue.
+  setToolheadColors(name) {
+    const c = TOOLHEAD_COLORS[name] || TOOLHEAD_COLORS.voron;
+    this.thMain.color.setHex(c[0]); this.thAccent.color.setHex(c[1]);
+    if (this.onChange) this.onChange();
   }
 
   // Show or hide the clear panels and doors (they come with the CAD frame).

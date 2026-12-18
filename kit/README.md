@@ -49,6 +49,15 @@ heat the bed, or upload a G-code file and print it.
 `PRINT_START` start G-code. You can copy it into the OrcaSlicer user folder
 (`OrcaSlicer/user/default/machine/`) instead of steps 1 to 3.
 
+## Chamber camera
+
+The Mainsail dashboard has a **Webcam** panel. It shows a simulated chamber camera: a wide
+view from the front of the bed, with a time stamp, like a real camera on the front frame.
+It follows the real toolhead position and draws what is printed so far.
+Open it alone at `http://localhost/camera/camera.html`. Other colors: in
+`printer_data/config/moonraker.conf`, change `stream_url` to for example
+`/camera/camera.html?toolhead=orange-blue&filament=2a62d6`.
+
 ## Your files
 
 All data is in `kit/printer_data/` on your computer:
@@ -78,7 +87,7 @@ If port 80 is used by another program, change `"80:80"` to `"8080:80"` in
 
 ## Limits (what is not simulated yet)
 
-- No camera picture yet (planned: a camera view like a real chamber camera).
+- The camera is a 3D drawing, not a photo. Lines are drawn as blocks, no strings or blobs.
 - Physics is simple: no resonance, no real filament flow, no layer shift.
 - The MCU emulator is a model of the Octopus, not the real firmware code.
 

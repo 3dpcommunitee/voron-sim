@@ -32,8 +32,15 @@ export class Viewer {
     const fill = new THREE.DirectionalLight(0xffffff, 0.6);
     fill.position.set(600, 400, 300);
     this.scene.add(fill);
+    // chamber LED bars (light from the top of the frame, down on the bed)
+    const led = new THREE.DirectionalLight(0xfff6ea, 1.1);
+    led.position.set(175, 120, 900);
+    led.target.position.set(175, 175, 0);
+    this.scene.add(led, led.target);
 
     this.showTravel = true;
+    this.filamentColor = 0xd2232a;
+    this.cams = []; // chamber camera views (see attachCamera)
     this.colorMode = 'layer';
     this.size = [350, 350, 310];
     this.model = new PrinterModel(this.size, () => this.render());
@@ -84,10 +91,58 @@ export class Viewer {
     this.render();
   }
 
+  // ---- chamber camera: fixed, wide angle, low at the front of the bed, looking to the back
+  // (like a real camera on the front frame). Renders the same scene into another canvas.
+  chamberPose(cam) {
+    const [X, Y] = this.size;
+    cam.fov = 70; cam.near = 2; cam.far = 5000;
+    cam.position.set(X * 0.5, -30, 58);
+    cam.up.set(0, 0, 1);
+    cam.lookAt(X * 0.5, Y * 0.62, 0);
+    cam.updateProjectionMatrix();
+  }
+
+  attachCamera(canvas) {
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(1);
+    const camera = new THREE.PerspectiveCamera(64, 16 / 9, 2, 5000);
+    this.chamberPose(camera);
+    const cv = { renderer, camera, canvas };
+    this.cams.push(cv);
+    this.render();
+    return () => { this.cams = this.cams.filter((c) => c !== cv); renderer.dispose(); };
+  }
+
+  renderCams() {
+    if (!this.cams.length) return;
+    const hide = [this.grid, this.otherLines, ...this.model.glassMeshes].filter(Boolean);
+    const was = hide.map((o) => o.visible);
+    for (const o of hide) o.visible = false;
+    for (const cv of this.cams) {
+      const w = cv.canvas.clientWidth || 640, h = cv.canvas.clientHeight || 360;
+      if (cv.canvas.width !== w || cv.canvas.height !== h) {
+        cv.renderer.setSize(w, h, false);
+        cv.camera.aspect = w / h; this.chamberPose(cv.camera);
+      }
+      cv.renderer.render(this.scene, cv.camera);
+    }
+    hide.forEach((o, i) => { o.visible = was[i]; });
+  }
+
+  // Main 3D view from the chamber camera place (Reset view goes back).
+  cameraView() {
+    this.chamberPose(this.camera);
+    const [X, Y] = this.size;
+    this.controls.target.set(X * 0.5, Y * 0.62, 0);
+    this.controls.update();
+    this.render();
+  }
+
   setModelVisible(v) { this.model.root.visible = v; this.render(); }
 
   resetCamera() {
     const [X, Y, Z] = this.size;
+    this.camera.fov = 40; this.camera.near = 1; this.camera.updateProjectionMatrix();
     this.camera.position.set(X * 0.5 + 300, -Y * 1.9, Z * 2.1);
     this.controls.target.set(X / 2, Y / 2 + 30, Z * 0.4);
     this.controls.update();
@@ -179,7 +234,7 @@ export class Viewer {
           const f = Math.min(1, (info[i].speed || 0) / vMax);
           col.setHSL(0.66 - 0.66 * f, 0.85, 0.5);
         } else if (this.colorMode === 'filament') {
-          col.setHex(0xd2232a);
+          col.setHex(this.filamentColor);
         } else {
           const f = zMax > zMin ? (z - zMin) / (zMax - zMin) : 0;
           col.setHSL(0.55 - 0.5 * f, 0.8, 0.52);
@@ -310,6 +365,7 @@ export class Viewer {
     this._raf = requestAnimationFrame(() => {
       this._raf = 0;
       this.renderer.render(this.scene, this.camera);
+      this.renderCams();
     });
   }
 }

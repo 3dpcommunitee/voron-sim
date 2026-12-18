@@ -5,7 +5,9 @@
 #   Stop:   docker compose down
 services:
   voron-sim:
-    build: .
+    build:
+      context: ..
+      dockerfile: kit/Dockerfile
     image: voron-sim-kit
     container_name: voron-sim
     hostname: voron-sim
