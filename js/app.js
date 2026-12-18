@@ -30,8 +30,18 @@ let runToken = 0;
 let lastExecError = '';
 
 // ================================================================ pages
+// Orca-style top tabs. Home, Prepare, Preview and Project are full-width slicer pages.
+// Device is the printer: the Mainsail-style app with its own sidebar.
+const ORCA_PAGES = ['home', 'prepare', 'preview', 'project'];
 function showPage(name) {
-  if (!$('page-' + name)) name = 'dashboard';
+  if (name === 'device') name = 'mainsail';
+  if (!$('page-' + name)) name = 'home';
+  const orca = ORCA_PAGES.includes(name);
+  document.body.classList.toggle('mode-orca', orca);
+  document.body.classList.toggle('mode-device', !orca);
+  document.body.classList.toggle('mode-prepare', name === 'prepare');
+  document.body.classList.toggle('mode-preview', name === 'preview');
+  for (const a of $$('#ob-tabs a')) a.classList.toggle('on', a.dataset.tab === (orca ? name : 'device'));
   for (const p of $$('.page')) p.classList.toggle('active', p.id === 'page-' + name);
   for (const a of $$('.nav')) a.classList.toggle('active', a.dataset.page === name);
   $('sidebar').classList.remove('open');
@@ -39,6 +49,8 @@ function showPage(name) {
   if (name === 'prepare' && prep) prep.show();
   if (name === 'preview' && preview) preview.show();
   if (name === 'mainsail') { const f = $('mainsail-frame'); if (!f.src) f.src = 'mainsail/index.html'; }
+  if (name === 'home') renderHome();
+  if (name === 'project') renderProject();
   if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
 }
 window.addEventListener('hashchange', () => showPage(location.hash.slice(1)));
@@ -687,6 +699,7 @@ function removeFile(f) {
   dbDo('readwrite', (st) => st['delete'](f.name));
 }
 function renderFiles() {
+  renderHomeFiles();
   const tb = $('file-rows');
   tb.textContent = '';
   if (!files.length) {
@@ -989,7 +1002,8 @@ try {
 renderFiles();
 loadStoredFiles();
 loadSamples();
-showPage(location.hash.slice(1) || 'dashboard');
+initOrcaShell();
+showPage(location.hash.slice(1) || 'home');
 
 // The printer clock runs while nothing plays, so heaters warm up and cool down.
 let lastTick = performance.now();
@@ -1005,3 +1019,88 @@ setInterval(() => {
   if (viewer) { viewer.totalTime = printer.time; viewer.time = printer.time; }
   refreshAll();
 }, 500);
+
+// ================================================================ Orca-style Home and Project pages
+function renderHomeFiles() {
+  const ul = $('home-files');
+  if (!ul) return;
+  ul.textContent = '';
+  if (!files.length) { const li = document.createElement('li'); li.className = 'muted'; li.textContent = 'No G-code yet. Slice a model in Prepare.'; ul.append(li); return; }
+  for (const f of files.slice(0, 6)) {
+    const li = document.createElement('li');
+    const sp = document.createElement('span'); sp.textContent = f.name; sp.title = f.name;
+    const pv = document.createElement('button'); pv.className = 'btn small'; pv.textContent = 'Preview';
+    pv.addEventListener('click', () => { showPage('preview'); preview?.load(f.name, f.text, f); });
+    const pr = document.createElement('button'); pr.className = 'btn small primary'; pr.textContent = 'Print';
+    pr.addEventListener('click', () => printFile(f));
+    li.append(sp, pv, pr); ul.append(li);
+  }
+}
+var homeSamplesDone = false;
+function renderHome() {
+  renderHomeFiles();
+  if (homeSamplesDone) return;
+  homeSamplesDone = true;
+  fetch('prints/index.json').then(r => r.json()).then((items) => {
+    const box = $('home-samples');
+    for (const it of items) {
+      if (!it.stl) continue;
+      const b = document.createElement('button'); b.className = 'btn small'; b.textContent = it.name;
+      b.title = `${it.description || ''} (${it.license})`;
+      b.addEventListener('click', () => {
+        showPage('prepare');
+        const sel = $('prep-sample');
+        sel.value = it.stl; sel.dispatchEvent(new Event('change'));
+      });
+      box.append(b);
+    }
+  }).catch(() => { $('home-samples').textContent = 'Could not load the sample list.'; });
+}
+var PROJ_KEY = 'voronsim.project';
+function renderProject() {
+  const dl = $('proj-stats'); dl.textContent = '';
+  const objs = prep?.plate?.objects || [];
+  const rows = { 'Objects on plate': String(objs.length), 'Sliced G-code files': String(files.length) };
+  if (objs.length) rows['Models'] = objs.map(o => o.name).join(', ');
+  if (files[0]) rows['Last G-code'] = files[0].name;
+  for (const [k, v] of Object.entries(rows)) {
+    const dt = document.createElement('dt'); dt.textContent = k;
+    const dd = document.createElement('dd'); dd.textContent = v;
+    dl.append(dt, dd);
+  }
+  $('proj-stl').disabled = !objs.length;
+  $('proj-gcode').disabled = !files.length;
+}
+function initOrcaShell() {
+  let proj = {};
+  try { proj = JSON.parse(localStorage.getItem(PROJ_KEY) || '{}'); } catch { /* ignore */ }
+  $('proj-name').value = proj.name || '';
+  $('proj-notes').value = proj.notes || '';
+  const save = () => { try { localStorage.setItem(PROJ_KEY, JSON.stringify({ name: $('proj-name').value, notes: $('proj-notes').value })); } catch { /* private mode */ } };
+  $('proj-name').addEventListener('input', save);
+  $('proj-notes').addEventListener('input', save);
+  $('proj-stl').addEventListener('click', () => prep?.plate.downloadSTL());
+  $('proj-gcode').addEventListener('click', () => {
+    const f = files[0]; if (!f) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([f.text], { type: 'text/plain' }));
+    a.download = f.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  });
+  $('home-open').addEventListener('change', (e) => {
+    const list = [...e.target.files]; e.target.value = '';
+    if (!list.length) return;
+    showPage('prepare'); prep?.addFiles(list);
+  });
+  // the top bar buttons press the page buttons, and copy their disabled state
+  const mirror = (src, dst) => {
+    const s = $(src), d = $(dst);
+    if (!s || !d) return;
+    d.addEventListener('click', () => s.click());
+    const sync = () => { d.disabled = s.disabled; d.title = s.title || d.title; };
+    new MutationObserver(sync).observe(s, { attributes: true, attributeFilter: ['disabled', 'title'] });
+    sync();
+  };
+  mirror('prep-slice', 'ob-slice');
+  mirror('pv-print', 'ob-print');
+}

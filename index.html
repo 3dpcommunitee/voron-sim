@@ -30,12 +30,26 @@
   <symbol id="i-tune" viewBox="0 0 24 24"><path d="M3 17v2h6v-2zM3 5v2h10V5zm10 16v-2h8v-2h-8v-2h-2v6zM7 9v2H3v2h4v2h2V9zm14 4v-2H11v2zm-6-4h2V7h4V5h-4V3h-2z"/></symbol>
 </svg>
 
+<header class="orcabar" id="orcabar">
+  <a class="ob-logo" href="#home"><img src="favicon.svg" alt=""><span>Voron Sim</span></a>
+  <nav class="ob-tabs" id="ob-tabs">
+    <a href="#home" data-tab="home">Home</a>
+    <a href="#prepare" data-tab="prepare">Prepare</a>
+    <a href="#preview" data-tab="preview">Preview</a>
+    <a href="#mainsail" data-tab="device">Device</a>
+    <a href="#project" data-tab="project">Project</a>
+  </nav>
+  <div class="ob-right">
+    <button class="btn small primary" id="ob-slice" title="Slice the plate">Slice plate</button>
+    <button class="btn small primary" id="ob-print" title="Send the sliced plate to the printer and start">Print plate</button>
+  </div>
+</header>
+
 <aside class="sidebar" id="sidebar">
   <div class="logo"><img src="favicon.svg" alt=""><span>Voron Sim</span></div>
   <nav>
-    <a href="#dashboard" class="nav active" data-page="dashboard"><svg><use href="#i-dash"/></svg>Dashboard</a>
-    <a href="#mainsail" class="nav" data-page="mainsail"><svg><use href="#i-dash"/></svg>Mainsail (real)</a>
-    <a href="#prepare" class="nav" data-page="prepare"><svg><use href="#i-cube"/></svg>Prepare (slicer)</a>
+    <a href="#dashboard" class="nav active" data-page="dashboard"><svg><use href="#i-dash"/></svg>Sim dashboard</a>
+    <a href="#mainsail" class="nav" data-page="mainsail"><svg><use href="#i-dash"/></svg>Mainsail</a>
     <a href="#console" class="nav" data-page="console"><svg><use href="#i-console"/></svg>Console</a>
     <a href="#files" class="nav" data-page="files"><svg><use href="#i-files"/></svg>G-Code Files</a>
     <a href="#machine" class="nav" data-page="machine"><svg><use href="#i-machine"/></svg>Machine</a>
@@ -213,6 +227,64 @@
                 <button class="btn primary" type="submit">Send</button>
               </form>
               <div class="log small" data-log></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= HOME (Orca-style start page) ================= -->
+    <section class="page" id="page-home">
+      <div class="home-grid">
+        <div class="card home-hero">
+          <div class="card-body">
+            <h2>Voron 2.4 350 simulator</h2>
+            <p class="muted">Slice a model, send it to the simulated printer and watch it print. Prepare and Preview work like a slicer. Device is the printer (Mainsail).</p>
+            <div class="home-actions">
+              <a class="btn primary" href="#prepare">New project</a>
+              <label class="btn filebtn">Import STL / OBJ<input type="file" id="home-open" accept=".stl,.obj,.gz" multiple></label>
+              <a class="btn" href="#mainsail">Open the printer (Device)</a>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><svg><use href="#i-cube"/></svg>Sample models</div>
+          <div class="card-body"><div class="home-samples" id="home-samples"></div></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><svg><use href="#i-files"/></svg>G-code on the printer</div>
+          <div class="card-body"><ul class="home-files" id="home-files"></ul></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><svg><use href="#i-info"/></svg>More</div>
+          <div class="card-body home-links">
+            <a href="https://github.com/3dpcommunitee/voron-sim/tree/main/kit#readme" target="_blank" rel="noopener">Download the full kit (real Klipper, real Mainsail, OrcaSlicer connects to it)</a>
+            <a href="#help">Help and quick start</a>
+            <a href="https://3dpcommunitee.github.io/voron-sim/launch/#money" target="_blank" rel="noopener">Support the community printer</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PROJECT (Orca-style project info) ================= -->
+    <section class="page" id="page-project">
+      <div class="home-grid">
+        <div class="card">
+          <div class="card-head"><svg><use href="#i-info"/></svg>Project</div>
+          <div class="card-body proj-form">
+            <label>Name<input type="text" id="proj-name" placeholder="My print"></label>
+            <label>Notes<textarea id="proj-notes" rows="6" placeholder="Material, settings, what to check ..."></textarea></label>
+            <p class="muted">Name and notes stay in this browser.</p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><svg><use href="#i-cube"/></svg>Plate</div>
+          <div class="card-body">
+            <dl class="stats" id="proj-stats"></dl>
+            <div class="tf-buttons">
+              <a class="btn small" href="#prepare">Edit plate</a>
+              <button class="btn small" id="proj-stl">Download plate STL</button>
+              <button class="btn small" id="proj-gcode">Download G-code</button>
             </div>
           </div>
         </div>
