@@ -17,7 +17,9 @@ export class Viewer {
   constructor(container) {
     this.container = container;
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // phones: fewer pixels to fill (1.5x is still sharp on a small screen)
+    const phone = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, phone ? 1.5 : 2));
     container.appendChild(this.renderer.domElement);
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x121212);
@@ -58,6 +60,8 @@ export class Viewer {
     this.zPinXY = [233, 350];
     this.resetCamera();
     new ResizeObserver(() => this.resize()).observe(container);
+    this.onScreen = true;
+    try { new IntersectionObserver((es) => { this.onScreen = es[es.length - 1].isIntersecting; if (this.onScreen) this.render(); }).observe(container); } catch { /* old browser */ }
     this.resize();
   }
 
@@ -110,18 +114,33 @@ export class Viewer {
     renderer.setPixelRatio(1);
     const camera = new THREE.PerspectiveCamera(64, 16 / 9, 2, 5000);
     this.chamberPose(camera);
-    const cv = { renderer, camera, canvas };
+    const cv = { renderer, camera, canvas, onScreen: true };
+    // draw the webcam only while it is on the screen
+    try {
+      const IO = canvas.ownerDocument.defaultView.IntersectionObserver;
+      cv.io = new IO((es) => { cv.onScreen = es[es.length - 1].isIntersecting; if (cv.onScreen) this.render(); });
+      cv.io.observe(canvas);
+    } catch { /* old browser: always draw */ }
     this.cams.push(cv);
     this.render();
-    return () => { this.cams = this.cams.filter((c) => c !== cv); renderer.dispose(); };
+    return () => { cv.io?.disconnect(); this.cams = this.cams.filter((c) => c !== cv); renderer.dispose(); };
   }
 
+  // The webcam draws the full scene again in its own WebGL context. Like a real webcam, it runs at
+  // about 5 frames a second, so it does not take GPU time from the main 3D view.
   renderCams() {
-    if (!this.cams.length) return;
+    const cams = this.cams.filter((c) => c.onScreen);
+    if (!cams.length) return;
+    const now = performance.now(), wait = 200 - (now - (this._camT || 0));
+    if (wait > 0) {
+      if (!this._camTimer) this._camTimer = setTimeout(() => { this._camTimer = 0; this.renderCams(); }, wait);
+      return;
+    }
+    this._camT = now;
     const hide = [this.grid, this.otherLines, ...this.model.glassMeshes].filter(Boolean);
     const was = hide.map((o) => o.visible);
     for (const o of hide) o.visible = false;
-    for (const cv of this.cams) {
+    for (const cv of cams) {
       const w = cv.canvas.clientWidth || 640, h = cv.canvas.clientHeight || 360;
       if (cv.canvas.width !== w || cv.canvas.height !== h) {
         cv.renderer.setSize(w, h, false);
@@ -367,7 +386,8 @@ export class Viewer {
     if (this._raf) return;
     this._raf = requestAnimationFrame(() => {
       this._raf = 0;
-      this.renderer.render(this.scene, this.camera);
+      // skip the main view when it is not on the screen (other page, or hidden)
+      if (this.onScreen && this.container.offsetParent !== null && this.container.clientHeight > 0) this.renderer.render(this.scene, this.camera);
       this.renderCams();
     });
   }

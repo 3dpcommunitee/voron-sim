@@ -1027,8 +1027,10 @@ $('cfg-real').addEventListener('click', () => checkWithRealKlipper($('cfg-real-o
 try {
   viewer = new Viewer($('viewer'));
   applyCosmetics();
-  if (new URLSearchParams(location.search).has('debug')) window.__sim = { viewer, get printer() { return printer; }, get prep() { return prep; } };
-  viewer.onTick = () => refreshAll();
+  if (new URLSearchParams(location.search).has('debug')) window.__sim = { viewer, exec, get printer() { return printer; }, get prep() { return prep; } };
+  // the panels (numbers, temps, chips) update 8 times a second during a move, not every frame
+  let lastRefresh = 0;
+  viewer.onTick = (t, done) => { const n = performance.now(); if (done || n - lastRefresh > 125) { lastRefresh = n; refreshAll(); } };
 } catch (e) {
   console.error(e);
   window.__simError?.('3D view could not start: ' + e.message);
