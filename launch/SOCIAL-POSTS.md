@@ -13,7 +13,7 @@ The share picture (`launch/img/share.jpg`, 1200 x 630) shows automatically when 
 
 **Text:**
 
-I have been a low voltage tech for 20 years and I love my Voron. I built a free simulator of a stock Voron 2.4 350:
+I built a free simulator of a stock Voron 2.4 350:
 
 - Real Mainsail (v2.19.0) on a simulated printer: home, jog, heat, macros, print
 - Real Klipper code (WebAssembly) checks your printer.cfg and G-code and gives the exact Klipper errors
