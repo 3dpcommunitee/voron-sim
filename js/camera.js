@@ -73,7 +73,7 @@ async function standalone() {
   viewer.attachCamera(canvas);
   addEventListener('resize', () => viewer.render());
 
-  let file = '', pos = 0, live = null, loaded = '', state = '';
+  let file = '', pos = 0, live = null, loaded = '', state = '', phys = false;
   const show = () => {
     if (loaded && viewer.n) viewer.showTime(state === 'complete' ? Infinity : pos);
     if (live) viewer.setToolhead(live[0], live[1], live[2], state === 'printing' ? 'extrude' : 'idle');
@@ -92,7 +92,7 @@ async function standalone() {
     show();
   };
   const apply = (st) => {
-    if (st.motion_report && st.motion_report.live_position) live = st.motion_report.live_position;
+    if (st.motion_report && st.motion_report.live_position && !phys) live = st.motion_report.live_position;
     if (st.virtual_sdcard && 'file_position' in st.virtual_sdcard) pos = st.virtual_sdcard.file_position;
     if (st.print_stats) {
       if ('state' in st.print_stats) state = st.print_stats.state;
@@ -117,4 +117,25 @@ async function standalone() {
     ws.onclose = () => { msg.textContent = 'No connection to the printer. Trying again ...'; setTimeout(connect, 2000); };
   };
   connect();
+
+  // The physical machine of the simulated Octopus (true toolhead place and gantry tilt). With
+  // it the camera shows what really happens (for example a tilted gantry with a dead Z motor),
+  // not only what Klipper thinks.
+  const poll = async () => {
+    try {
+      const r = await fetch('/sim/state', { cache: 'no-store' });
+      if (r.ok) {
+        const st = await r.json();
+        const g = st.gantry, z = st.z;   // corners: front left, rear left, front right, rear right
+        const w = g[3][0] - g[0][0], d = g[3][1] - g[0][1];
+        const left = (z[0] + z[1]) / 2, right = (z[2] + z[3]) / 2, front = (z[0] + z[2]) / 2, rear = (z[1] + z[3]) / 2;
+        phys = true;
+        live = [st.x, st.y, st.nozzle_z];
+        viewer.model.setGantryTilt(Math.atan2(rear - front, d), -Math.atan2(right - left, w));
+        show();
+      }
+    } catch { /* no physical state: use Klipper's position */ }
+    setTimeout(poll, phys ? 100 : 5000);
+  };
+  poll();
 }

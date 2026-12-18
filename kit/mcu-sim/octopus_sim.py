@@ -781,6 +781,10 @@ def control_server(addr, machine, log):
         def do_GET(self):
             if self.path.rstrip('/') in ('/faults', ''):
                 return self.reply(200, self.status())
+            if self.path.rstrip('/') == '/state':      # physical machine (for the camera view)
+                st = machine.state()
+                st['gantry'] = GANTRY
+                return self.reply(200, st)
             self.reply(404, {'error': 'not found'})
 
         def do_POST(self):

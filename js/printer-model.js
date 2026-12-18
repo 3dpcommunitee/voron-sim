@@ -327,6 +327,10 @@ export class PrinterModel {
     this.setZEndstopTop(-0.5);
   }
 
+  // Tilt of the gantry (radians): rx around the X axis (front/back), ry around the Y axis
+  // (left/right). For the download kit camera, from the 4 physical Z corner heights.
+  setGantryTilt(rx, ry) { this.gantry.rotation.set(rx, ry, 0); }
+
   setZEndstopXY(x, y) { this.zPin.position.x = x; this.zPin.position.y = y; }
   setZEndstopTop(z) { this.zPin.position.z = z; }
   setCleanArea(bucketX, brushStart, brushEnd, brushY, brushZ) {
