@@ -1,0 +1,107 @@
+# Build the Voron 2.4 350 frame / gantry / X beam meshes from the Voron 2.4 (250 size) STEP
+# meshes (mesh.npz + mesh.json from ocp_mesh.py). The 250 model is stretched to 350:
+# +100 mm on X and Y (split at the bed centre 127) and +100 mm on Z for the static frame
+# (split at z 120). Long parts (extrusions, rails, belts, panels) are stretched vertex by
+# vertex; small rigid parts move with the side their centre is on.
+# Output: VSM1 files (see pack_model.py) with one sub mesh per material.
+import sys, json, re, struct, gzip
+import numpy as np
+import trimesh
+
+src = sys.argv[1]; outdir = sys.argv[2]
+data = np.load(src + '/mesh.npz')
+info = {x['tag']: x for x in json.load(open(src + '/mesh.json'))}
+
+SPLIT_XY = 127.0; SPLIT_Z = 120.0; GROW = 100.0
+BEAM_Y = 183.0; BEAM_Z = 77.9      # X beam centre in the CAD
+OFF = -2.0                          # CAD bed (0..254) -> printer coordinates
+
+SKIP = [r'/Controllers \(1\):1/(Spider|S6|SKR|GTR|Duet)', r'/Skirt:.*/(250|300)( \(\d+\))?:1$',
+        r'IGUS Z Chain', r'PTFE Guide Tube', r'/X Carriage:']
+
+def material(n):
+    leaf = n.split('/')[-1] if not n.split('/')[-1].startswith('=>') else n.split('/')[-2]
+    if '/Transparent Panels:' in n and re.search(r'Panel|Door Left|Door Right', leaf) and 'Handle' not in leaf and 'clip' not in leaf.lower():
+        return 'glass'
+    if '/Opaque Panels:' in n and re.search(r'Panel', leaf) and 'clip' not in leaf.lower():
+        return 'panel'
+    if re.search(r'HFSB|Extrusion', n) and ('=>' in n.split('/')[-1] or 'Extrusions' in n and 'T-nut' not in n):
+        return 'frame'
+    if re.search(r'Belt(?! Cover| Clamp| Drive|_Cover|_Guard)|Belt Loop', leaf): return 'belt'
+    if re.search(r'MGN|DIN3 Rail|Shaft', leaf): return 'steel'
+    if re.search(r'NEMA|Stepper', leaf): return 'motor'
+    if re.search(r'GT2|625 2RS|F695|Pulley|Idler(?! [AB] (Top|Bottom))|Meanwell|Fuse', leaf) and 'Idler A' not in leaf and 'Idler B' not in leaf: return 'alu'
+    if re.search(r'PTFE|PFTE|Bowden Tube', leaf): return 'ptfe'
+    if re.search(r'Octopus$|Octopus/|Raspberry Pi|raspberry_pi|PCB|Mini12864 Screen', leaf + '/'): return 'pcb'
+    if re.search(r'6020|Impeller|Filter Element', leaf): return 'fan'
+    if re.search(r'Z_Belt_Cover|Z Belt Cover|Front_Skirt_Logo|Exhaust Grill|Door Handle|Tensioner|Belt Clamp|Belt_Guard|Front Idler|Z Idler|Kill Button', leaf):
+        return 'red'
+    return 'black'
+
+def group(n):
+    if '/Gantry:1/X Axis:' in n: return 'xbeam'
+    if '/Gantry:1/' in n: return 'gantry'
+    return 'static'
+
+def stretch(v, axis, split):
+    v = v.copy(); v[v[:, axis] > split, axis] += GROW; return v
+
+def place(n, v):
+    lo, hi = v.min(0), v.max(0); c = (lo + hi) / 2; ext = hi - lo
+    g = group(n)
+    v = v.copy()
+    long_part = material(n) in ('frame', 'belt', 'steel', 'glass', 'panel', 'ptfe') or 'Bed Supports' in n
+    axes = [0] if g == 'xbeam' else [0, 1] if g == 'gantry' else [0, 1, 2]
+    for a in axes:
+        split = SPLIT_Z if a == 2 else SPLIT_XY
+        if 'Cable Chain' in n and '/Y Cable Chain:' in n and a == 1:
+            # whole chain is scaled along its length (it is longer on a 350)
+            v[:, 1] = 94 + (v[:, 1] - 94) * (307 + GROW - 94) / (307 - 94); continue
+        if lo[a] + 30 < split < hi[a] - 30:
+            if long_part or ext[a] > 200: v = stretch(v, a, split)
+            else: v[:, a] += GROW / 2
+        elif c[a] > split: v[:, a] += GROW
+    # to printer / group coordinates
+    v[:, 0] += OFF
+    if g == 'static': v[:, 1] += OFF
+    elif g == 'gantry': v[:, 1] += OFF; v[:, 2] -= BEAM_Z
+    else: v[:, 1] -= BEAM_Y; v[:, 2] -= BEAM_Z
+    return g, v
+
+buckets = {}
+for key in data.files:
+    if key[0] != 'v': continue
+    tag = int(key[1:]); n = info[tag]['name']
+    if any(re.search(s, n) for s in SKIP): continue
+    g, v = place(n, data[key].astype(np.float64))
+    m = material(n)
+    buckets.setdefault(g, {}).setdefault(m, []).append((v, data['f%d' % tag]))
+
+TARGET = {'glass': 2000, 'panel': 3000, 'frame': 60000, 'belt': 6000, 'steel': 15000, 'motor': 12000,
+          'alu': 20000, 'ptfe': 100000, 'pcb': 12000, 'fan': 6000, 'red': 25000, 'black': 60000}
+SHARE = {'static': 1.0, 'gantry': 0.6, 'xbeam': 0.4}
+
+for g, mats in buckets.items():
+    buf = bytearray(b'VSM1'); buf += struct.pack('<I', len(mats)); total = 0
+    for mname, parts in mats.items():
+        vs, fs, base = [], [], 0
+        for v, f in parts: vs.append(v); fs.append(f + base); base += len(v)
+        mesh = trimesh.Trimesh(np.concatenate(vs), np.concatenate(fs), process=True)
+        t = int(TARGET[mname] * SHARE[g])
+        if len(mesh.faces) > t:
+            try: mesh = mesh.simplify_quadric_decimation(face_count=t, aggression=7)
+            except Exception as e: print('decimate failed', g, mname, e)
+        mesh.merge_vertices()
+        V = np.asarray(mesh.vertices); F = np.asarray(mesh.faces)
+        mn = V.min(0); mx = V.max(0); sc = np.maximum(mx - mn, 1e-6) / 65535.0
+        q = np.round((V - mn) / sc).astype(np.uint16)
+        nb = mname.encode()
+        buf += struct.pack('<B', len(nb)) + nb + struct.pack('<II', len(V), len(F))
+        buf += struct.pack('<3f', *mn) + struct.pack('<3f', *sc) + q.tobytes()
+        buf += F.astype(np.uint16 if len(V) < 65536 else np.uint32).tobytes()
+        while len(buf) % 4: buf += b'\0'
+        total += len(F)
+        print(g, mname, 'parts', len(parts), 'tris', len(F), 'bbox', np.round(mn), np.round(mx))
+    out = f'{outdir}/printer_{g}.vsm.gz'
+    open(out, 'wb').write(gzip.compress(bytes(buf), 9))
+    print(g, 'total tris', total, 'raw', len(buf))

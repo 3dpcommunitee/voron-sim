@@ -88,8 +88,8 @@ export class Viewer {
 
   resetCamera() {
     const [X, Y, Z] = this.size;
-    this.camera.position.set(X * 0.5 + 250, -Y * 1.6, Z * 1.9);
-    this.controls.target.set(X / 2, Y / 2, Z * 0.25);
+    this.camera.position.set(X * 0.5 + 300, -Y * 1.9, Z * 2.1);
+    this.controls.target.set(X / 2, Y / 2 + 30, Z * 0.4);
     this.controls.update();
     this.render();
   }

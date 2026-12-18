@@ -25,6 +25,9 @@ const M = {
   belt: new THREE.MeshStandardMaterial({ color: 0x0c0c0c, roughness: 0.9 }),
   fan: new THREE.MeshStandardMaterial({ color: 0x18191c, metalness: 0.2, roughness: 0.6 }),
   ptfe: new THREE.MeshStandardMaterial({ color: 0xe8e8e8, roughness: 0.5 }),
+  pcb: new THREE.MeshStandardMaterial({ color: 0x1f5135, metalness: 0.2, roughness: 0.6 }),
+  panel: new THREE.MeshStandardMaterial({ color: 0x16171a, metalness: 0.1, roughness: 0.8, side: THREE.DoubleSide }),
+  glass: new THREE.MeshStandardMaterial({ color: 0x9fb4c8, metalness: 0.1, roughness: 0.05, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }),
 };
 
 function box(w, d, h, mat, x = 0, y = 0, z = 0) {
@@ -52,6 +55,8 @@ export class PrinterModel {
     this.onChange = onChange;
     this.root = new THREE.Group();
     this.endstopMats = {};
+    this.basicFrame = []; // basic shapes that the CAD frame replaces
+    this.glassMeshes = [];
     this.cad = false;
     this.build();
     this.loadCad();
@@ -81,7 +86,53 @@ export class PrinterModel {
     } catch (e) {
       console.warn('Voron CAD meshes not loaded, using basic shapes:', e);
     }
+    this.loadFrameCad();
   }
+
+  // Frame, gantry and X beam from the Voron 2.4 CAD (stretched from 250 to 350 size,
+  // see models/README.md). Only for the 350 size; other sizes keep the basic shapes.
+  async loadFrameCad() {
+    const [X, Y] = this.size;
+    if (X !== 350 || Y !== 350) return;
+    try {
+      const [st, ga, xb] = await Promise.all(['printer_static', 'printer_gantry', 'printer_xbeam']
+        .map((n) => loadVsm(MODEL_URL + n + '.vsm.gz')));
+      const mats = { frame: M.frame, steel: M.rail, alu: M.alu, motor: M.motor, belt: M.belt, ptfe: M.ptfe,
+        fan: M.fan, red: M.red, black: M.black, pcb: M.pcb, panel: M.panel, glass: M.glass };
+      const group = (set) => {
+        const grp = new THREE.Group();
+        for (const [name, geo] of Object.entries(set)) {
+          const mesh = new THREE.Mesh(geo, mats[name] || M.black);
+          mesh.name = 'cad-' + name;
+          if (name === 'glass') { mesh.renderOrder = 10; this.glassMeshes.push(mesh); }
+          grp.add(mesh);
+        }
+        return grp;
+      };
+      for (const m of this.basicFrame) m.visible = false;
+      // endstop lights moved onto the CAD endstop pods (right XY joint / B drive)
+      this.xEndstopBox.position.set(398, -12, -30);
+      this.yEndstopBox.position.set(398, 418, -8);
+      this.cadStatic = group(st); this.root.add(this.cadStatic);
+      this.gantry.add(group(ga));
+      this.xBeam.add(group(xb));
+      // Z belts at the CAD positions: a loop (2 strands) from the pulley at the bottom to the gantry
+      for (const [i, [x, y]] of [[-63, 3.5], [-63, 426], [413, 426], [413, 3.5]].entries()) {
+        const b = this.zBelts[i];
+        b.mesh.position.x = x; b.mesh.position.y = y; b.bottom = -85; b.topOffset = -21;
+        b.mesh.geometry = new THREE.BoxGeometry(34, 9, 1);
+        b.mesh.material = M.belt;
+      }
+      this.setPosition(this.toolhead.position.x, this.toolhead.position.y, this.toolhead.position.z);
+      this.frameCad = true;
+      if (this.onChange) this.onChange();
+    } catch (e) {
+      console.warn('Voron frame CAD not loaded, using basic shapes:', e);
+    }
+  }
+
+  // Show or hide the clear panels and doors (they come with the CAD frame).
+  setPanels(on) { for (const m of this.glassMeshes) m.visible = on; if (this.onChange) this.onChange(); }
 
   build() {
     const [X, Y, Zmax] = this.size;
@@ -97,11 +148,13 @@ export class PrinterModel {
       this.frame.add(extrusion([x0, y0, z], [x0, y1, z]));
       this.frame.add(extrusion([x1, y0, z], [x1, y1, z]));
     }
+    this.basicFrame.push(...this.frame.children);
     // Z motors (4, at the bottom corners) and belts up to the gantry
     this.zBelts = [];
     for (const [x, y] of [[x0 + 25, y0 + 25], [x0 + 25, y1 - 25], [x1 - 25, y1 - 25], [x1 - 25, y0 + 25]]) {
       const motor = box(42, 42, 48, M.motor, x, y, zb + 40);
       this.frame.add(motor);
+      this.basicFrame.push(motor);
       const belt = box(9, 2, 1, M.belt, x, y - 18, 0);
       this.frame.add(belt);
       this.zBelts.push({ mesh: belt, bottom: zb + 64 });
@@ -118,6 +171,7 @@ export class PrinterModel {
     bed.add(extrusion([60, -10, -30], [60, Y + 30, -30]));
     bed.add(extrusion([X - 60, -10, -30], [X - 60, Y + 30, -30]));
     for (const x of [60, X - 60]) bed.add(extrusion([x, Y / 2, -40], [x, Y / 2, -30]));
+    this.basicFrame.push(...bed.children.slice(2));
     g.add(bed);
 
     // ---- Z endstop pin (behind the bed, at safe_z_home position)
@@ -158,21 +212,26 @@ export class PrinterModel {
     }
     // front idlers
     for (const x of [gx0, gx1]) this.gantry.add(box(36, 30, 22, M.red, x, gy0 - 4, 18));
+    this.basicFrame.push(...this.gantry.children);
     // Y endstop (rear right, on the B drive side)
     const yMat = new THREE.MeshStandardMaterial({ color: 0x4a5058, emissive: 0x000000 });
     this.endstopMats.y = yMat;
-    this.gantry.add(box(12, 6, 10, yMat, gx1 - 16, gy1 - 8, 22));
+    this.yEndstopBox = box(12, 6, 10, yMat, gx1 - 16, gy1 - 8, 22);
+    this.gantry.add(this.yEndstopBox);
     this.gantryBottomOffset = 51; // X beam centre above the nozzle tip (from the Stealthburner CAD)
     g.add(this.gantry);
 
     // ---- X beam (moves in Y on the gantry)
     this.xBeam = new THREE.Group();
+    const nXb = this.xBeam.children.length;
     this.xBeam.add(extrusion([gx0, 0, 0], [gx1, 0, 0]));
     this.xBeam.add(box(gx1 - gx0 - 40, 8, 12, M.rail, (gx0 + gx1) / 2, -14, 0));
     for (const x of [gx0, gx1]) this.xBeam.add(box(40, 44, 30, M.red, x, 0, 12));
     const xMat = new THREE.MeshStandardMaterial({ color: 0x4a5058, emissive: 0x000000 });
     this.endstopMats.x = xMat;
-    this.xBeam.add(box(6, 12, 10, xMat, gx1 - 24, -12, 14));
+    this.basicFrame.push(...this.xBeam.children.slice(nXb));
+    this.xEndstopBox = box(6, 12, 10, xMat, gx1 - 24, -12, 14);
+    this.xBeam.add(this.xEndstopBox);
     this.gantry.add(this.xBeam);
 
     // ---- Stealthburner style toolhead (moves in X on the beam)
@@ -248,7 +307,7 @@ export class PrinterModel {
     this.gantry.position.z = z + this.gantryBottomOffset;
     this.xBeam.position.y = y + 52;
     for (const b of this.zBelts) {
-      const top = this.gantry.position.z;
+      const top = this.gantry.position.z + (b.topOffset || 0);
       b.mesh.scale.z = Math.max(1, top - b.bottom);
       b.mesh.position.z = (top + b.bottom) / 2;
     }
