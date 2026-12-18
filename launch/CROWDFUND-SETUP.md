@@ -19,7 +19,7 @@ Fees and rules were checked on 2026-12-18. Check them again before you start, be
 ## 2. Our choice: GoFundMe first
 
 Reasons:
-1. You keep the money even if the $2,600 goal is not reached. With Kickstarter, a miss means $0.
+1. You keep the money even if the $5,000 goal is not reached. With Kickstarter, a miss means $0.
 2. Lower fees: about 3% against about 8% to 10%.
 3. No rewards to make and ship, so less work for you.
 4. It can stay open after the build to feed the printer.
@@ -34,7 +34,7 @@ You need: an email address, a phone, your bank account and routing number, and y
 1. Go to https://www.gofundme.com and click **Start a GoFundMe**.
 2. Category: pick **Community** (or **Creative** if it is shown).
 3. Who you raise for: pick **Yourself**.
-4. Goal: type **2600**.
+4. Goal: type **5000**.
 5. Title: `The Community Printer: a Voron 2.4 350 the internet runs`
 6. Cover photo: use `launch/img/v5-1-mainsail-printing.png` from the repo (or a photo of your printer).
 7. Story: copy the text in section 5 below.
@@ -63,7 +63,7 @@ The launch page is at: https://3dpcommunitee.github.io/voron-sim/launch/
 >
 > The first part is already done: a free Voron 2.4 350 simulator that runs in your browser, with the real Mainsail interface and real Klipper checks. Try it: https://3dpcommunitee.github.io/voron-sim/
 >
-> Your money buys the printer kit, filament, spare parts, cameras, a host computer, power backup, and fire and air safety parts. We will post every receipt on a public list. Money above the goal goes to the upgrade fund, and the community votes on it.
+> Your money buys the printer kit, safety parts, cameras, the website and servers for one year, and the first months of filament and power. We will post every receipt on a public list. Money above the goal goes to the upgrade fund, and the community votes on it.
 >
 > More: https://3dpcommunitee.github.io/voron-sim/launch/
 

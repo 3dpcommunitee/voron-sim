@@ -11,7 +11,7 @@
 window.LAUNCH = {
   DONATE_URL: "",          // your GoFundMe or Kickstarter link
   PLATFORM_NAME: "",       // "GoFundMe" or "Kickstarter" (shown on the button)
-  GOAL_USD: 2600,          // money goal in US dollars
+  GOAL_USD: 5000,          // money goal in US dollars
   RAISED_USD: 0,           // money raised now (change it by hand)
   BACKERS: 0,              // number of people who gave
   SIMULATOR_URL: "https://3dpcommunitee.github.io/voron-sim/",
