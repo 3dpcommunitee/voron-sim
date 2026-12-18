@@ -30,7 +30,7 @@ export const FUNDS = {
   filament: { label: 'Filament', balance: 63.4, perKg: 21.5, shelfKg: 2.4, note: 'Money for the next spools. The vote picks the color and brand.' },
   upgrades: { label: 'Upgrades', balance: 118.75 },
   general: { label: 'General (parts, repairs, hosting)', balance: 27.1 },
-  goal: { label: 'Crowdfund: build the printer safely', raised: 1312, target: 2400, backers: 74 },
+  goal: { label: 'Crowdfund: build the printer safely', raised: 1312, target: 5000, backers: 74 },
 };
 
 export const FILAMENT_VOTE = [
@@ -105,18 +105,20 @@ export const LEDGER = [
   { date: '2026-12-12', kind: 'in', who: 'anon', pool: 'general', amount: 15, note: 'Donation' },
 ];
 
-// what the crowdfund pays for (sample prices). Safety and air come first.
+// what the crowdfund pays for. Same numbers as the launch page (launch/). Safety and air come first.
 export const BUILD = [
-  { what: 'Voron 2.4 350 kit (frame, motion, electronics, Stealthburner)', cost: 1600, group: 'Printer' },
-  { what: 'Automatic fire extinguisher over the printer', cost: 60, group: 'Safety' },
-  { what: 'Smoke and heat detectors (Home Assistant)', cost: 45, group: 'Safety' },
-  { what: 'UPS battery backup (safe stop on power loss)', cost: 90, group: 'Safety' },
-  { what: 'Smart plug with power meter (remote power cut)', cost: 22, group: 'Safety' },
-  { what: 'Nevermore filter + room exhaust fan', cost: 120, group: 'Air' },
-  { what: 'VOC and PM2.5 sensors', cost: 40, group: 'Air' },
-  { what: 'Home Assistant box (mini PC or Raspberry Pi)', cost: 80, group: 'Monitoring' },
-  { what: 'Chamber camera', cost: 35, group: 'Monitoring' },
-  { what: 'First 3 months of power and filament', cost: 308, group: 'Running' },
+  { what: 'Fire suppression (auto extinguisher, smoke + heat detectors, thermal fuse, auto power cut, metal tray)', cost: 450, group: 'Safety', safety: true },
+  { what: 'Air purification (Nevermore, room HEPA + carbon cleaner, VOC and PM2.5 sensors)', cost: 350, group: 'Air', safety: true },
+  { what: 'Monitoring + Home Assistant (HA box, Zigbee, power-meter plugs, temp and humidity sensors)', cost: 300, group: 'Monitoring', safety: true },
+  { what: 'UPS battery backup (safe stop on power loss)', cost: 150, group: 'Safety', safety: true },
+  { what: 'Voron 2.4 350 kit with shipping', cost: 1700, group: 'Printer' },
+  { what: 'Cameras + Raspberry Pi 5', cost: 350, group: 'Printer' },
+  { what: 'Filament (6 months)', cost: 350, group: 'Running' },
+  { what: 'Spare parts and tools', cost: 250, group: 'Printer' },
+  { what: 'Website and servers (1 year)', cost: 250, group: 'Running' },
+  { what: 'Subscriptions and power', cost: 350, group: 'Running' },
+  { what: 'Payment and platform fees', cost: 250, group: 'Running' },
+  { what: 'Reserve (for surprises)', cost: 250, group: 'Running' },
 ];
 
 export const MONTHLY = [

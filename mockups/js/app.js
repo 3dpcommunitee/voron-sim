@@ -5,7 +5,7 @@ import * as D from './data.js';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const money = v => (v < 0 ? '-$' : '$') + Math.abs(v).toFixed(2);
+const money = v => (v < 0 ? '-$' : '$') + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const thumb = f => `thumbs/${f}.png`;
 const icon = (id, cls = '') => `<svg class="${cls}"><use href="#i-${id}"/></svg>`;
 const today = () => new Date().toISOString().slice(0, 10);
@@ -464,9 +464,10 @@ function renderFunds() {
   const groups = {};
   for (const b of B) groups[b.group] = (groups[b.group] || 0) + b.cost;
   const GC = { Safety: 'err', Air: 'info', Monitoring: 'warn', Printer: 'idle', Running: 'ok' };
+  void groups;
   $('#build').innerHTML = `<thead><tr><th>Group</th><th>What</th><th class="r">Cost</th></tr></thead><tbody>` +
     B.map(b => `<tr><td><span class="chip ${GC[b.group]}">${b.group}</span></td><td>${esc(b.what)}</td><td class="n">${money(b.cost)}</td></tr>`).join('') +
-    `<tr class="sum"><td></td><td><b>Total</b> (safety, air and monitoring: ${money(groups.Safety + groups.Air + groups.Monitoring)})</td><td class="n"><b>${money(tot)}</b></td></tr></tbody>`;
+    `<tr class="sum"><td></td><td><b>Total</b> (safety, air and monitoring: ${money(B.filter(b => b.safety).reduce((a, b) => a + b.cost, 0))})</td><td class="n"><b>${money(tot)}</b></td></tr></tbody>`;
   const P = [['power', 'bolt', `${Math.floor(fund('power') / D.FUNDS.power.perDay)} days of power`],
     ['filament', 'spool', `about ${(fund('filament') / D.FUNDS.filament.perKg).toFixed(1)} kg to buy`],
     ['upgrades', 'up', 'goes to the top voted upgrade'], ['general', 'money', 'parts, repairs, hosting']];
