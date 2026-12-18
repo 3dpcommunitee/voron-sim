@@ -25,6 +25,7 @@ const M = {
   belt: new THREE.MeshStandardMaterial({ color: 0x0c0c0c, roughness: 0.9 }),
   fan: new THREE.MeshStandardMaterial({ color: 0x18191c, metalness: 0.2, roughness: 0.6 }),
   ptfe: new THREE.MeshStandardMaterial({ color: 0xe8e8e8, roughness: 0.5 }),
+  logoDark: new THREE.MeshStandardMaterial({ color: 0x5a0c10, roughness: 0.8 }),
   pcb: new THREE.MeshStandardMaterial({ color: 0x1f5135, metalness: 0.2, roughness: 0.6 }),
   panel: new THREE.MeshStandardMaterial({ color: 0x16171a, metalness: 0.1, roughness: 0.8, side: THREE.DoubleSide }),
   glass: new THREE.MeshStandardMaterial({ color: 0x9fb4c8, metalness: 0.1, roughness: 0.05, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }),
@@ -49,6 +50,32 @@ function peiTexture() {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 4);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
+}
+
+// Dark letters on the front skirt name plate (the letters in the CAD are very flat and do not
+// show in the 3D view). A transparent picture just in front of the plate.
+function nameplate() {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 200;
+  const g = c.getContext('2d');
+  g.fillStyle = '#3a0a0d';
+  g.font = 'bold 150px Arial, Helvetica, sans-serif';
+  g.textBaseline = 'middle';
+  g.scale(1.46, 1); g.translate(-22, 0); // wide letters, like the CAD plate
+  // the Voron mark: two slanted bars, then the name
+  g.save(); g.translate(60, 100); g.transform(1, 0, -0.45, 1, 0, 0);
+  g.fillRect(0, -62, 34, 124); g.fillRect(58, -10, 34, 72);
+  g.restore();
+  g.fillText('VORON', 190, 108);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const geo = new THREE.PlaneGeometry(64, 12.5);
+  geo.rotateX(Math.PI / 2); // face to the front (-Y)
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.7, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -2 }));
+  m.position.set(173, -28.6, -94.5);
+  return m;
 }
 
 function box(w, d, h, mat, x = 0, y = 0, z = 0) {
@@ -124,7 +151,7 @@ export class PrinterModel {
       const [st, ga, xb] = await Promise.all(['printer_static', 'printer_gantry', 'printer_xbeam']
         .map((n) => loadVsm(MODEL_URL + n + '.vsm.gz')));
       const mats = { frame: M.frame, steel: M.rail, alu: M.alu, motor: M.motor, belt: M.belt, ptfe: M.ptfe,
-        fan: M.fan, red: M.red, black: M.black, pcb: M.pcb, panel: M.panel, glass: M.glass };
+        fan: M.fan, red: M.red, logo: M.red, logodark: M.logoDark, black: M.black, pcb: M.pcb, panel: M.panel, glass: M.glass };
       const group = (set) => {
         const grp = new THREE.Group();
         for (const [name, geo] of Object.entries(set)) {
@@ -140,7 +167,11 @@ export class PrinterModel {
       this.xEndstopBox.position.set(398, -12, -30);
       this.yEndstopBox.position.set(398, 418, -8);
       this.cadStatic = group(st); this.root.add(this.cadStatic);
+      const plate = nameplate();
+      if (plate) this.cadStatic.add(plate);
+      delete ga.belt; // the CAD belts are fixed in one place: use moving belts (makeBelts)
       this.gantry.add(group(ga));
+      this.makeBelts();
       this.xBeam.add(group(xb));
       // Z belts at the CAD positions: a loop (2 strands) from the pulley at the bottom to the gantry
       for (const [i, [x, y]] of [[-63, 3.5], [-63, 426], [413, 426], [413, 3.5]].entries()) {
@@ -155,6 +186,41 @@ export class PrinterModel {
     } catch (e) {
       console.warn('Voron frame CAD not loaded, using basic shapes:', e);
     }
+  }
+
+  // CoreXY A and B belts (from the CAD belt path, 350 size). Belt runs on the gantry sides change
+  // length when the X beam moves in Y; the runs on the X beam move with the beam.
+  makeBelts() {
+    const W = 6, T = 1.6; // belt width (z) and thickness
+    const run = (parent, x0, y0, x1, y1, z) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), M.belt);
+      const set = (a, b, c, d) => {
+        const dx = c - a, dy = d - b;
+        m.position.set((a + c) / 2, (b + d) / 2, z);
+        m.scale.set(Math.max(T, Math.abs(dx)), Math.max(T, Math.abs(dy)), W);
+      };
+      set(x0, y0, x1, y1);
+      parent.add(m);
+      return set;
+    };
+    const F = -10, R = 461, RR = 468;           // front idler, rear idler, rear cross run (printer y)
+    const zA = 5, zB = -5;                      // A belt above B belt (gantry local z)
+    // fixed runs on the gantry
+    run(this.gantry, 408, F, 408, R, zA);       // A outer right
+    run(this.gantry, -51, RR, 364, RR, zA);     // A rear run to the A drive
+    run(this.gantry, -58, F, -58, R, zB);       // B outer left
+    run(this.gantry, -14, RR, 401, RR, zB);     // B rear run to the B drive
+    // runs on the X beam (beam strand at X beam local y = -23)
+    run(this.xBeam, -51, -23, 388, -23, zA);
+    run(this.xBeam, -38, -23, 401, -23, zB);
+    // runs that change with Y: from the XY joints to the front / rear idlers
+    this.beltRuns = [
+      { set: run(this.gantry, 394, F, 394, 100, zA), x: 394, to: 'front' },  // A inner right
+      { set: run(this.gantry, -58, 100, -58, R, zA), x: -58, to: 'rear' },   // A left, joint to rear
+      { set: run(this.gantry, -44, F, -44, 100, zB), x: -44, to: 'front' },  // B inner left
+      { set: run(this.gantry, 408, 100, 408, R, zB), x: 408, to: 'rear' },   // B right, joint to rear
+    ];
+    this.beltF = F; this.beltR = R;
   }
 
   // Printed part colors of the toolhead. 'voron' = black / red, 'orange-blue' = orange / blue.
@@ -343,6 +409,13 @@ export class PrinterModel {
     this.toolhead.position.set(x, y, z);
     this.gantry.position.z = z + this.gantryBottomOffset;
     this.xBeam.position.y = y + 52;
+    if (this.beltRuns) {
+      const yb = y + 52 - 23; // belt run on the X beam
+      for (const r of this.beltRuns) {
+        if (r.to === 'front') r.set(r.x, this.beltF, r.x, yb - 7);
+        else r.set(r.x, yb + 6, r.x, this.beltR);
+      }
+    }
     for (const b of this.zBelts) {
       const top = this.gantry.position.z + (b.topOffset || 0);
       b.mesh.scale.z = Math.max(1, top - b.bottom);

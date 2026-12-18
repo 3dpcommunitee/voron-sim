@@ -17,7 +17,7 @@ BEAM_Y = 183.0; BEAM_Z = 77.9      # X beam centre in the CAD
 OFF = -2.0                          # CAD bed (0..254) -> printer coordinates
 
 SKIP = [r'/Controllers \(1\):1/(Spider|S6|SKR|GTR|Duet)', r'/Skirt:.*/(250|300)( \(\d+\))?:1$',
-        r'IGUS Z Chain', r'PTFE Guide Tube', r'/X Carriage:']
+        r'IGUS Z Chain', r'Mini12864 Assembly', r'PTFE Guide Tube', r'/X Carriage:']
 
 def material(n):
     leaf = n.split('/')[-1] if not n.split('/')[-1].startswith('=>') else n.split('/')[-2]
@@ -34,7 +34,8 @@ def material(n):
     if re.search(r'PTFE|PFTE|Bowden Tube', leaf): return 'ptfe'
     if re.search(r'Octopus$|Octopus/|Raspberry Pi|raspberry_pi|PCB|Mini12864 Screen', leaf + '/'): return 'pcb'
     if re.search(r'6020|Impeller|Filter Element', leaf): return 'fan'
-    if re.search(r'Z_Belt_Cover|Z Belt Cover|Front_Skirt_Logo|Exhaust Grill|Door Handle|Tensioner|Belt Clamp|Belt_Guard|Front Idler|Z Idler|Kill Button', leaf):
+    if 'Front_Skirt_Logo' in leaf: return 'logo'   # own mesh, not simplified (sharp letters)
+    if re.search(r'Z_Belt_Cover|Z Belt Cover|Exhaust Grill|Door Handle|Tensioner|Belt Clamp|Belt_Guard|Front Idler|Z Idler|Kill Button', leaf):
         return 'red'
     return 'black'
 
@@ -75,10 +76,20 @@ for key in data.files:
     if any(re.search(s, n) for s in SKIP): continue
     g, v = place(n, data[key].astype(np.float64))
     m = material(n)
-    buckets.setdefault(g, {}).setdefault(m, []).append((v, data['f%d' % tag]))
+    f = data['f%d' % tag]
+    if m == 'logo':
+        # faces to the front red, the side walls of letters and hexagons dark, so the name reads well
+        t = v[f]
+        nrm = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+        nrm /= np.maximum(np.linalg.norm(nrm, axis=1)[:, None], 1e-9)
+        front = nrm[:, 1] < -0.7          # faces looking to the front; edges of letters stay dark
+        buckets.setdefault(g, {}).setdefault('logo', []).append((v, f[front]))
+        buckets.setdefault(g, {}).setdefault('logodark', []).append((v, f[~front]))
+        continue
+    buckets.setdefault(g, {}).setdefault(m, []).append((v, f))
 
 TARGET = {'glass': 2000, 'panel': 3000, 'frame': 60000, 'belt': 6000, 'steel': 15000, 'motor': 12000,
-          'alu': 20000, 'ptfe': 100000, 'pcb': 12000, 'fan': 6000, 'red': 25000, 'black': 60000}
+          'alu': 20000, 'ptfe': 100000, 'pcb': 12000, 'fan': 6000, 'red': 25000, 'logo': 100000, 'logodark': 100000, 'black': 60000}
 SHARE = {'static': 1.0, 'gantry': 0.6, 'xbeam': 0.4}
 
 for g, mats in buckets.items():
