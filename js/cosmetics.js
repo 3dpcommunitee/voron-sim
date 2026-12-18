@@ -82,7 +82,11 @@ $('c-png').addEventListener('click', () => {
 });
 $('c-reset').addEventListener('click', () => viewer.resetCamera());
 $('c-front').addEventListener('click', front);
-let panels = true;
-$('c-panels').addEventListener('click', (e) => { panels = !panels; viewer.model.setPanels(panels); e.target.textContent = 'Panels: ' + (panels ? 'on' : 'off'); });
+const panels = () => { viewer.model.setPanels($('c-glass').checked, $('c-opaque').checked); try { localStorage.setItem('voronsim.cosmetics.panels', JSON.stringify([$('c-glass').checked, $('c-opaque').checked])); } catch { /* ignore */ } };
+try { const pv = JSON.parse(localStorage.getItem('voronsim.cosmetics.panels') || 'null'); if (pv) { $('c-glass').checked = pv[0]; $('c-opaque').checked = pv[1]; } } catch { /* ignore */ }
+$('c-glass').addEventListener('change', panels);
+$('c-opaque').addEventListener('change', panels);
+// the CAD frame loads after a moment: apply the panel choice then too
+setTimeout(panels, 1500); setTimeout(panels, 4000);
 if (fromHash()) save();
 if (new URLSearchParams(location.search).has('debug')) window.__cos = { viewer, get colors() { return colors; } };

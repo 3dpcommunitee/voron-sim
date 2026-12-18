@@ -25,6 +25,8 @@
   .part b { font-weight: 500; }
   .part small { color: var(--muted); font-size: 11.5px; }
   .part code { font-size: 11px; color: #bbb; margin-left: 6px; }
+  .chk { display: flex; gap: 8px; align-items: center; padding: 4px 0; cursor: pointer; }
+  .chk input { width: 18px; height: 18px; }
   .acts { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
   .note { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; }
   #toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: #333; padding: 8px 14px; border-radius: 4px; opacity: 0; transition: opacity .2s; pointer-events: none; }
@@ -47,13 +49,14 @@
     <div class="vbtns">
       <button id="c-reset">Reset view</button>
       <button id="c-front">Front</button>
-      <button id="c-panels">Panels: on</button>
     </div>
   </div>
   <aside>
     <h1>Cosmetics</h1>
     <p class="muted">Pick the colors of your Voron 2.4 350. The printer does not move here. Drag to turn it, scroll to zoom.</p>
     <select id="c-preset" aria-label="Color presets"><option value="">Presets…</option></select>
+    <label class="chk"><input type="checkbox" id="c-glass" checked> Clear panels and doors</label>
+    <label class="chk"><input type="checkbox" id="c-opaque" checked> Back and side panels (opaque)</label>
     <div id="c-parts"></div>
     <div class="acts">
       <button class="primary" id="c-share">Copy share link</button>

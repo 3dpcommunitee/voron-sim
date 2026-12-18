@@ -143,6 +143,7 @@ export class PrinterModel {
     this.endstopMats = {};
     this.basicFrame = []; // basic shapes that the CAD frame replaces
     this.glassMeshes = [];
+    this.panelMeshes = [];
     this.thMain = M.thMain; // toolhead print colors (main / accent), see setCosmetics
     this.thAccent = M.thAccent;
     this.cad = false;
@@ -193,6 +194,7 @@ export class PrinterModel {
           const mesh = new THREE.Mesh(geo, mats[name] || M.black);
           mesh.name = 'cad-' + name;
           if (name === 'glass') { mesh.renderOrder = 10; this.glassMeshes.push(mesh); }
+          if (name === 'panel') this.panelMeshes.push(mesh);
           grp.add(mesh);
         }
         return grp;
@@ -208,6 +210,7 @@ export class PrinterModel {
       this.gantry.add(group(ga));
       this.makeBelts();
       this.xBeam.add(group(xb));
+      if (this.panelsOn !== undefined) this.setPanels(this.panelsOn, this.opaqueOn);
       // Z belts at the CAD positions: a loop (2 strands) from the pulley at the bottom to the gantry
       for (const [i, [x, y]] of [[-63, 3.5], [-63, 426], [413, 426], [413, 3.5]].entries()) {
         const b = this.zBelts[i];
@@ -268,7 +271,12 @@ export class PrinterModel {
   setCosmetics(c) { setCosmetics(c); if (this.onChange) this.onChange(); }
 
   // Show or hide the clear panels and doors (they come with the CAD frame).
-  setPanels(on) { for (const m of this.glassMeshes) m.visible = on; if (this.onChange) this.onChange(); }
+  setPanels(on, opaque = on) {
+    this.panelsOn = on; this.opaqueOn = opaque;
+    for (const m of this.glassMeshes) m.visible = on;
+    for (const m of this.panelMeshes) m.visible = opaque;
+    if (this.onChange) this.onChange();
+  }
 
   build() {
     const [X, Y, Zmax] = this.size;
