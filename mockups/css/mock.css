@@ -330,3 +330,22 @@ td.plain, .plain { font-family: inherit !important; }
 .live-grid > *, .two > *, .status-grid > *, .cam-col, .side-col { min-width: 0; }
 @media (max-width: 1150px) { .live-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 800px) { .two, .two.wide-left, .status-grid { grid-template-columns: minmax(0, 1fr); } .cam-tl { display: none; } .st-sub { white-space: normal; } }
+
+/* donor month banner */
+.donor-banner { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; background: linear-gradient(90deg, rgba(212,18,22,.22), rgba(255,152,0,.12)); border: 1px solid rgba(255,152,0,.35); border-radius: var(--r); padding: 10px 14px; margin-bottom: 16px; font-size: 13px; }
+.donor-banner > svg { color: var(--primary-2); width: 22px; height: 22px; }
+.donor-banner > div { flex: 1; min-width: 240px; }
+.dm-who { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.dm-who .chip svg { width: 12px; height: 12px; vertical-align: -2px; }
+.badge.supporter { background: #8d5a00; color: #ffe0a3; }
+.vote button:disabled:not(.on) { opacity: .55; }
+/* safety and air panel */
+.mon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.mon { background: #171717; border-radius: 4px; padding: 8px 10px; border-left: 3px solid var(--ok); }
+.mon.warn { border-left-color: var(--warn); }
+.mon.err { border-left-color: var(--err); background: rgba(255,82,82,.08); }
+.mon .mn { font-size: 12px; color: var(--muted); }
+.mon .mv { font-family: var(--mono); font-size: 14px; margin: 2px 0 4px; }
+.mon .ml { font-size: 11px; color: var(--muted); margin-top: 3px; }
+.mon .bar { height: 4px; }
+.mon .mv { font-size: 13px; }

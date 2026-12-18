@@ -29,7 +29,7 @@ new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) i
 
 // ---------- saved state (this browser only) ----------
 const KEY = 'community-printer-mockup-v1';
-const S = Object.assign({ votes: {}, extra: {}, funds: {}, chat: [], name: '', subs: [], modDone: {}, log: [], suggestions: [] },
+const S = Object.assign({ supporter: false, dm: null, votes: {}, extra: {}, funds: {}, chat: [], name: '', subs: [], modDone: {}, log: [], suggestions: [] },
   JSON.parse(localStorage.getItem(KEY) || '{}'));
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 const votedToday = id => S.votes[id] === today();
@@ -47,7 +47,10 @@ function vote(id) {
   save();
   return true;
 }
+const dmOn = () => S.dm ?? D.DONOR_MONTH.on;
+const lockedForMe = id => dmOn() && !S.supporter && id.startsWith('q');
 function voteBtn(id, base) {
+  if (lockedForMe(id)) return `<div class="vote"><button disabled title="Donor month: only supporters vote on prints">${icon('lock')}<b>${votes(id, base)}</b></button><small>supporters</small></div>`;
   const on = votedToday(id);
   return `<div class="vote"><button data-vote="${id}" class="${on ? 'on' : ''}" ${on ? 'disabled' : ''} title="${on ? 'You voted today. Come back tomorrow.' : 'Vote (1 free vote a day)'}">${icon('up')}<b>${votes(id, base)}</b></button><small>${on ? 'voted' : 'vote'}</small></div>`;
 }
@@ -77,6 +80,55 @@ function renderFuel() {
   };
   row($('#fuel-power'), 'bolt', 'Power', `${Math.floor(days)} days (${money(p)})`, days / 60 * 100, 'ok', days < 14);
   row($('#fuel-fil'), 'spool', 'Filament', `${kg.toFixed(1)} kg (${money(f)})`, kg / 6 * 100, 'or', kg < 1.5);
+}
+
+// ---------- DONOR MONTH ----------
+function renderDM() {
+  for (const b of $$('[data-dm]')) b.hidden = !dmOn();
+  for (const d of $$('[data-dm-day]')) d.textContent = D.DONOR_MONTH.day;
+  for (const w of $$('[data-dm-who]')) w.innerHTML = S.supporter
+    ? `<span class="chip ok">${icon('check')} You are a supporter</span> <button class="btn small" data-demo-sup="0">Demo: see as a viewer</button>`
+    : `<button class="btn small primary" data-donate="general">${icon('heart')}Become a supporter</button> <button class="btn small" data-demo-sup="1">Demo: see as a supporter</button>`;
+  const t = $('#dm-toggle'); if (t) t.checked = dmOn();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-demo-sup]'); if (!b) return;
+  S.supporter = b.dataset.demoSup === '1'; save(); refresh();
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'dm-toggle') { S.dm = e.target.checked; save(); logMod('Donor month ' + (S.dm ? 'ON' : 'OFF')); refresh(); }
+});
+function refresh() {
+  renderDM(); renderNext();
+  const p = (location.hash || '#live').slice(1);
+  render[p] && render[p]();
+}
+
+// ---------- SAFETY AND AIR (Home Assistant, sample values) ----------
+const MON = D.MONITOR.map(m => ({ ...m }));
+const DRIFT = { heat: 0.15, chamber: 0.2, voc: 6, pm25: 0.4, power: 18, kwh: 0 };
+function tickMonitor() {
+  let worst = 0;
+  const cells = MON.map(m => {
+    let lvl = 0, val = m.value;
+    if (m.kind === 'num') {
+      m.value = Math.max(0, m.value + (Math.random() - 0.5) * (DRIFT[m.id] ?? 0));
+      if (m.id === 'kwh') m.value += 0.0002;
+      if (m.alarm && m.value >= m.alarm) lvl = 2; else if (m.warn && m.value >= m.warn) lvl = 1;
+      val = m.value.toFixed(m.dec ?? 1) + ' ' + m.unit;
+    } else if (!m.ok) lvl = 2;
+    worst = Math.max(worst, lvl);
+    const pct = m.alarm ? Math.min(100, m.value / m.alarm * 100) : null;
+    const extra = pct != null
+      ? `<div class="bar ${lvl ? '' : 'ok'}"><i data-w="${pct}"></i></div><div class="ml">alarm at ${m.alarm} ${m.unit}</div>`
+      : (m.note ? `<div class="ml">${esc(m.note)}</div>` : '');
+    return `<div class="mon ${['ok', 'warn', 'err'][lvl]}"><div class="mn">${esc(m.name)}</div><div class="mv">${esc(val)}</div>${extra}</div>`;
+  });
+  $('#mon-grid').innerHTML = cells.join('');
+  const chip = $('#mon-chip');
+  chip.textContent = ['All OK', 'Check', 'ALARM'][worst];
+  chip.className = 'chip ' + ['ok', 'warn', 'err'][worst];
+  $('#mon-time').textContent = 'updated ' + clockText().slice(11);
 }
 
 // ---------- LIVE ----------
@@ -166,7 +218,7 @@ const BAD = /\b(damn|hell no|idiot|stupid|hate)\b/gi; // tiny word filter for th
 function addChat(m, scroll = true) {
   chatLog.push(m);
   const el = $('#chat-log');
-  const u = D.CHAT_USERS[m.u] || { color: '#bbb' };
+  const u = D.CHAT_USERS[m.u] || (m.sup ? { color: '#ffb74d', badge: 'supporter' } : { color: '#bbb' });
   const badge = u.badge ? `<span class="badge ${u.badge}">${u.badge}</span>` : '';
   const div = document.createElement('div');
   div.className = 'msg' + (m.don ? ' don' : '') + (m.mine ? ' mine' : '');
@@ -182,7 +234,7 @@ $('#chat-form').addEventListener('submit', e => {
   if (!t) return;
   const name = ($('#chat-name').value.trim() || 'guest').replace(/[^\w-]/g, '').slice(0, 16) || 'guest';
   S.name = name;
-  const m = { u: name, t: t.replace(BAD, s => '*'.repeat(s.length)), mine: true };
+  const m = { u: name, t: t.replace(BAD, s => '*'.repeat(s.length)), mine: true, sup: S.supporter };
   S.chat.push(m); S.chat = S.chat.slice(-30); save();
   addChat(m);
   $('#chat-in').value = '';
@@ -257,11 +309,13 @@ $('#dn-go').onclick = () => {
   const name = ($('#dn-name').value.trim() || 'anon').replace(/[^\w-]/g, '').slice(0, 16) || 'anon';
   S.name = name === 'anon' ? S.name : name;
   const pool = $('#dn-pool').value;
+  S.supporter = true;
   donated(name, pool, dnAmount, $('#dn-msg').value.trim().replace(BAD, s => '*'.repeat(s.length)));
+  renderDM();
   $('#dlg-body').hidden = true;
   const th = document.createElement('div');
   th.id = 'dlg-thanks'; th.className = 'thanks';
-  th.innerHTML = `${icon('heart')}<h2>Thank you, ${esc(name)}!</h2><p>The printer says thanks too. Your gift shows in chat and on the camera.</p>
+  th.innerHTML = `${icon('heart')}<h2>Thank you, ${esc(name)}!</h2><p>You are now a <b>supporter</b>: a badge in chat, your name on the supporters wall (or stay anonymous), and in donor month you can send and vote on prints.</p>
     <p class="muted fine">MOCKUP: no money moved. The numbers change only in this browser.</p><button class="btn primary" id="dlg-ok">Back to the printer</button>`;
   $('.dialog').appendChild(th);
   $('#dlg-ok').onclick = closeDonate;
@@ -317,6 +371,10 @@ function renderSubs() {
 }
 function fakeUpload(file) {
   const name = file.name;
+  if (dmOn() && !S.supporter) {
+    $('#upload-sim').innerHTML = `<p class="chip warn">Donor month: only supporters can send models.</p><p class="muted">A gift of any size makes you a supporter. After donor month, everyone can send models.</p>`;
+    return;
+  }
   if (/\.(gcode|gco|g|bgcode)$/i.test(name)) {
     $('#upload-sim').innerHTML = `<p class="chip err">G-code is not accepted.</p><p class="muted">Send the model (STL or 3MF). The server slices it with the locked profile, so the printer is always safe.</p>`;
     return;
@@ -401,7 +459,14 @@ function renderFunds() {
   $('#goal').innerHTML = `<div class="card-h">${esc(g.label)}</div><div class="g-row"><span class="big-num">$${raised.toLocaleString()}</span>
     <span class="muted">of $${g.target.toLocaleString()} · ${g.backers} backers</span><button class="btn primary right" data-donate="general">${icon('heart')}Back the build</button></div>
     <div class="bar ok"><i data-w="${raised / g.target * 100}"></i></div>
-    <p class="muted">Pays for the printer parts (Voron 2.4 350 kit, about $1,600), the camera, the smart plug, the smoke detector and the fire extinguisher, and the first 3 months of power and filament.</p>`;
+    <p class="muted">Safety first: fire suppression, smoke and heat detectors, UPS, air filtering and sensors, and Home Assistant monitoring are bought before the printer goes live. The build is streamed live for supporters.</p>`;
+  const B = D.BUILD, tot = B.reduce((a, b) => a + b.cost, 0);
+  const groups = {};
+  for (const b of B) groups[b.group] = (groups[b.group] || 0) + b.cost;
+  const GC = { Safety: 'err', Air: 'info', Monitoring: 'warn', Printer: 'idle', Running: 'ok' };
+  $('#build').innerHTML = `<thead><tr><th>Group</th><th>What</th><th class="r">Cost</th></tr></thead><tbody>` +
+    B.map(b => `<tr><td><span class="chip ${GC[b.group]}">${b.group}</span></td><td>${esc(b.what)}</td><td class="n">${money(b.cost)}</td></tr>`).join('') +
+    `<tr class="sum"><td></td><td><b>Total</b> (safety, air and monitoring: ${money(groups.Safety + groups.Air + groups.Monitoring)})</td><td class="n"><b>${money(tot)}</b></td></tr></tbody>`;
   const P = [['power', 'bolt', `${Math.floor(fund('power') / D.FUNDS.power.perDay)} days of power`],
     ['filament', 'spool', `about ${(fund('filament') / D.FUNDS.filament.perKg).toFixed(1)} kg to buy`],
     ['upgrades', 'up', 'goes to the top voted upgrade'], ['general', 'money', 'parts, repairs, hosting']];
@@ -442,6 +507,7 @@ function renderGallery() {
 // ---------- ABOUT ----------
 function renderAbout() {
   $('#rules').innerHTML = D.RULES.map(r => `<li>${esc(r)}</li>`).join('');
+  $('#perks').innerHTML = D.PERKS.map(r => `<li>${esc(r)}</li>`).join('');
   $('#safety').innerHTML = D.SAFETY.map(s => `<li class="${s.ok ? '' : 'no'}">${icon(s.ok ? 'check' : 'info')}<div>${esc(s.name)}<small>${esc(s.state)}</small></div></li>`).join('');
   const P = D.PRINTER;
   $('#printer-kv').innerHTML = [['Printer', P.name], ['Parts', P.config], ['Software', P.firmware], ['Where', P.location], ['Online', P.uptimeDays + ' days without a stop']]
@@ -489,6 +555,7 @@ const render = { queue: renderQueue, filament: renderFilament, upgrades: renderU
 
 // ---------- start ----------
 renderFuel();
+renderDM();
 renderNowCard();
 renderNext();
 $('#chat-name').value = S.name || '';
@@ -497,6 +564,8 @@ for (const m of S.chat) addChat(m, false);
 $('#chat-log').scrollTop = 1e9;
 tickTemps();
 setInterval(tickTemps, 1000);
+tickMonitor();
+setInterval(tickMonitor, 2000);
 setInterval(() => {
   tickStatus();
   const b = $('#q-now-bar'); if (b && cam?.status()) b.style.width = (cam.status().progress * 100) + '%';

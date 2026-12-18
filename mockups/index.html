@@ -59,6 +59,11 @@
 <main>
 <!-- ================= LIVE ================= -->
 <section class="page" id="page-live">
+  <div class="donor-banner" data-dm hidden>
+    <svg><use href="#i-heart"/></svg>
+    <div><b>Donor month: day <span data-dm-day>12</span> of 30.</b> For the first month after the build, only supporters send and vote on prints. A gift of any size makes you a supporter. Supporters use the checked queue only, never raw G-code.</div>
+    <span class="dm-who" data-dm-who></span>
+  </div>
   <div class="live-grid">
     <div class="cam-col">
       <div class="cam card" id="cam">
@@ -112,6 +117,11 @@
           <div class="fans" id="fans"></div>
         </div>
       </div>
+      <div class="card">
+        <div class="card-h"><svg><use href="#i-shield"/></svg>Safety and air (Home Assistant) <span class="chip ok" id="mon-chip">All OK</span><span class="right muted" id="mon-time"></span></div>
+        <div class="mon-grid" id="mon-grid"></div>
+        <p class="muted fine">If smoke or heat is found, Home Assistant cuts power with the smart plug, Klipper stops, the auto extinguisher is ready, and moderators get an alert. The UPS keeps Klipper and Home Assistant on for a safe stop.</p>
+      </div>
     </div>
 
     <aside class="side-col">
@@ -149,6 +159,12 @@
     <h1>Print queue</h1>
     <p>Vote for the next print. The file with the most votes prints next. You get <b>one free vote a day</b> for each file. Votes can not be bought.</p>
   </div>
+  <div class="donor-banner" data-dm hidden>
+    <svg><use href="#i-heart"/></svg>
+    <div><b>Donor month: day <span data-dm-day>12</span> of 30.</b> For the first month after the build, only supporters send and vote on prints. A gift of any size makes you a supporter. Supporters use the checked queue only, never raw G-code.</div>
+    <span class="dm-who" data-dm-who></span>
+  </div>
+
   <div class="two">
     <div>
       <div class="card">
@@ -242,6 +258,7 @@
     <p>All money in and all money out. Every buy has a receipt. Nothing is hidden.</p>
   </div>
   <div class="card goal" id="goal"></div>
+  <div class="card"><div class="card-h">What the crowdfund pays for (safety first)</div><div class="table-wrap"><table class="ledger" id="build"></table></div></div>
   <div class="pools" id="pools"></div>
   <div class="two">
     <div class="card">
@@ -256,7 +273,8 @@
         <tr><th>Filament (about 120 g a day)</th><td>$2.58 a day</td></tr>
         <tr><th>Hosting (small cloud server)</th><td>$6.20 a month</td></tr>
         <tr><th>Wear parts (nozzles, belts, PEI)</th><td>about $8 a month</td></tr>
-        <tr class="sum"><th>Total</th><td>about $118 a month</td></tr>
+        <tr><th>Filters (carbon, HEPA)</th><td>about $6 a month</td></tr>
+        <tr class="sum"><th>Total</th><td>about $124 a month</td></tr>
       </table>
     </div>
   </div>
@@ -270,7 +288,7 @@
 <section class="page" id="page-gallery" hidden>
   <div class="page-h">
     <h1>Done prints</h1>
-    <p>Every print the community voted for. Good prints and failed prints. Donors can win prints in a raffle.</p>
+    <p>Every print the community voted for. Good prints and failed prints. Each week one print carries the supporter names.</p>
   </div>
   <div class="gal-grid" id="gal-grid"></div>
 </section>
@@ -286,12 +304,19 @@
       <div class="card">
         <div class="card-h">How it works</div>
         <ol class="how">
+          <li><b>Build.</b> The printer is built live on stream for supporters. Then it is calibrated and tested.</li>
+          <li><b>Donor month.</b> For the first month, supporters pick and queue the prints.</li>
           <li><b>Watch.</b> The camera is on 24/7. The status panel shows the real numbers from Klipper (through Moonraker).</li>
           <li><b>Feed.</b> Give money for power, filament, upgrades or general costs. You choose the pool.</li>
           <li><b>Vote.</b> Vote on the next print, the next spool and the next upgrade.</li>
           <li><b>Send.</b> Send your own model. It is checked by the server, the simulator and a person.</li>
           <li><b>Code.</b> The web page and the printer config are open source. Send a pull request on GitHub.</li>
         </ol>
+      </div>
+      <div class="card">
+        <div class="card-h"><svg><use href="#i-heart"/></svg>What supporters get</div>
+        <ul class="rules" id="perks"></ul>
+        <p class="muted fine">All of these cost $0, so all the money goes to the printer. No mailed rewards, no paid features, no extra votes for more money. Gifts are not tax-deductible.</p>
       </div>
       <div class="card">
         <div class="card-h">Rules</div>
@@ -337,6 +362,7 @@
       <div class="card">
         <div class="card-h">Chat tools</div>
         <div class="mod-chat">
+          <label class="sw"><input type="checkbox" id="dm-toggle"> Donor month (only supporters send and vote)</label>
           <label class="sw"><input type="checkbox" checked> Word filter</label>
           <label class="sw"><input type="checkbox"> Slow mode (1 message per 30 s)</label>
           <label class="sw"><input type="checkbox"> Donors only chat</label>
