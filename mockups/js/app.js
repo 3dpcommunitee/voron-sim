@@ -56,7 +56,7 @@ function voteBtn(id, base) {
 }
 
 // ---------- routing ----------
-const pages = ['live', 'queue', 'filament', 'upgrades', 'funds', 'gallery', 'about', 'mod'];
+const pages = ['live', 'queue', 'filament', 'upgrades', 'funds', 'gallery', 'build', 'supporters', 'about', 'mod'];
 function route() {
   const p = (location.hash || '#live').slice(1);
   const page = pages.includes(p) ? p : 'live';
@@ -505,6 +505,34 @@ function renderGallery() {
     <div class="res">${esc(g.result)}</div><div class="meta">Where it went: ${esc(g.went)}</div></div></div>`).join('');
 }
 
+// ---------- BUILD STREAM ----------
+function renderBuild() {
+  const L = D.BUILD_LOG, done = L.filter(s => s.done).length;
+  $('#bl-pct').textContent = `${done} of ${L.length} steps`;
+  $('#bl-bar').style.width = (done / L.length * 100) + '%';
+  $('#buildlog').innerHTML = L.map(s => `<li class="${s.done ? 'done' : s.now ? 'now' : 'todo'}">${icon(s.done ? 'check' : s.now ? 'live' : 'info')}<span>${esc(s.step)}</span><span class="dt">${esc(s.date)}</span></li>`).join('');
+  const now = L.find(s => s.now);
+  $('#bs-state').textContent = now ? 'Streaming now' : 'Off air';
+  $('#bs-player').innerHTML = S.supporter
+    ? `<div class="scene"><img src="${thumb('voron_cube')}" alt=""></div><div class="ov"><span class="live-pill"><i></i>LIVE</span><span>${D.SUPPORTERS.total} supporters watching</span></div>
+       <div class="cap"><b>Now:</b> ${esc(now ? now.step : '')}<br><span class="muted">Mockup: the real stream plays here (private link, supporters only).</span></div>`
+    : `<div class="lockmsg">${icon('lock')}<h2>Supporters only</h2><p class="muted">The build is streamed live for supporters. A gift of any size gives you the private link.</p>
+       <button class="btn primary" data-donate="general">${icon('heart')}Become a supporter</button> <button class="btn" data-demo-sup="1">Demo: see as a supporter</button></div>`;
+  $('#bs-vods').innerHTML = L.filter(s => s.done).reverse().map(s => `<div class="vod"><span>${S.supporter ? icon('live') : icon('lock')} ${esc(s.step)}</span><span class="d">${s.date} · ${s.stream}</span></div>`).join('');
+}
+
+// ---------- SUPPORTERS ----------
+function renderSupporters() {
+  const U = D.SUPPORTERS, me = S.supporter && S.name ? S.name : null;
+  $('#sup-total').textContent = U.total + (me ? 1 : 0);
+  $('#sup-anon').textContent = `${U.anonymous} chose to stay anonymous`;
+  const w = U.weekly;
+  $('#sup-weekly').innerHTML = `<img src="${thumb(w.file)}" alt=""><div><div class="st-file">This week: ${esc(w.title)}</div><div class="muted">${w.date}</div><p>${esc(w.note)}</p><a class="small-link" href="#gallery">All done prints</a></div>`;
+  const names = [...(me ? [me] : []), ...U.names];
+  $('#wall').innerHTML = names.map(n => `<span class="${n === me ? 'me' : ''}">${esc(n)}</span>`).join('') +
+    `<span class="anon">+ ${U.anonymous} anonymous</span>`;
+}
+
 // ---------- ABOUT ----------
 function renderAbout() {
   $('#rules').innerHTML = D.RULES.map(r => `<li>${esc(r)}</li>`).join('');
@@ -552,7 +580,7 @@ document.addEventListener('click', e => {
   }
 });
 
-const render = { queue: renderQueue, filament: renderFilament, upgrades: renderUpgrades, funds: renderFunds, gallery: renderGallery, about: renderAbout, mod: renderMod };
+const render = { build: renderBuild, supporters: renderSupporters, queue: renderQueue, filament: renderFilament, upgrades: renderUpgrades, funds: renderFunds, gallery: renderGallery, about: renderAbout, mod: renderMod };
 
 // ---------- start ----------
 renderFuel();

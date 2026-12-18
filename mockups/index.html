@@ -52,6 +52,8 @@
   <a href="#upgrades" data-page="upgrades"><svg><use href="#i-up"/></svg>Upgrades</a>
   <a href="#funds" data-page="funds"><svg><use href="#i-money"/></svg>Funds</a>
   <a href="#gallery" data-page="gallery"><svg><use href="#i-gallery"/></svg>Done prints</a>
+  <a href="#build" data-page="build"><svg><use href="#i-live"/></svg>Build stream</a>
+  <a href="#supporters" data-page="supporters"><svg><use href="#i-heart"/></svg>Supporters</a>
   <a href="#about" data-page="about"><svg><use href="#i-info"/></svg>About and rules</a>
   <a href="#mod" data-page="mod" class="mod-tab"><svg><use href="#i-shield"/></svg>Moderator</a>
 </nav>
@@ -291,6 +293,49 @@
     <p>Every print the community voted for. Good prints and failed prints. Each week one print carries the supporter names.</p>
   </div>
   <div class="gal-grid" id="gal-grid"></div>
+</section>
+
+<!-- ================= BUILD STREAM ================= -->
+<section class="page" id="page-build" hidden>
+  <div class="page-h">
+    <h1>Build stream <span class="chip warn">Supporters only</span></h1>
+    <p>The printer is built live on stream for supporters. Then it is calibrated, tested for 24 hours, and the safety gear is tested. Then donor month starts. <i>(Mockup: this page shows the time before launch. The Live page shows the time after launch.)</i></p>
+  </div>
+  <div class="two wide-left">
+    <div>
+      <div class="card">
+        <div class="card-h"><svg><use href="#i-live"/></svg>Live build <span class="right muted" id="bs-state"></span></div>
+        <div class="bs-player" id="bs-player"></div>
+      </div>
+      <div class="card">
+        <div class="card-h">Past streams</div>
+        <div id="bs-vods"></div>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <div class="card-h">Build log <span class="right muted" id="bl-pct"></span></div>
+        <div class="bar ok"><i id="bl-bar"></i></div>
+        <ol class="buildlog" id="buildlog"></ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= SUPPORTERS ================= -->
+<section class="page" id="page-supporters" hidden>
+  <div class="page-h">
+    <h1>Supporters</h1>
+    <p>Thank you! These people pay for the printer, the safety gear, power and filament. Gift amounts are never shown. You can stay anonymous.</p>
+  </div>
+  <div class="sup-top">
+    <div class="pool"><div class="lbl">Supporters</div><div class="pamt" id="sup-total"></div><div class="sub2" id="sup-anon"></div></div>
+    <div class="card sup-weekly" id="sup-weekly"></div>
+  </div>
+  <div class="card">
+    <div class="card-h"><svg><use href="#i-heart"/></svg>Supporters wall <span class="right"><button class="btn small primary" data-donate="general">Become a supporter</button></span></div>
+    <div class="wall" id="wall"></div>
+  </div>
 </section>
 
 <!-- ================= ABOUT ================= -->

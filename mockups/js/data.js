@@ -201,6 +201,38 @@ export const MONITOR = [
   { id: 'ha', name: 'Home Assistant automations', kind: 'state', value: '6 of 6 active', ok: true, note: 'Smoke or heat alarm: cut power, stop print, alert moderators' },
 ];
 
+// supporters wall (sample names). Amounts are never shown.
+export const SUPPORTERS = {
+  total: 74, anonymous: 21,
+  names: ['mira_k', 'gantry_guy', 'calib_nerd', 'tea_time', 'hopper', 'moo_moo', 'dezign_fan', 'printer_mod',
+    'ZeroOffset', 'QGL_Queen', 'BeltTension', 'ABS_Andy', 'PEI_Pete', 'NozzleNinja', 'ShaperSam', 'FirstLayerFred',
+    'KlipperKid', 'StealthBurner99', 'TapTapTap', 'VoronVet', 'CanBusCarl', 'Nevermore_Nora', 'BedMeshBen',
+    'ExtruderEmma', 'PIDPaul', 'Rail_Rita', 'ZHopZoe', 'HotendHank', 'SpoolSally', 'TimelapseTom', 'GyroidGina',
+    'BridgeBob', 'PurgeLinePat', 'CoolingCody', 'HeatsetHeidi', 'MicroSwissMo', 'Fusion_Faye', 'WireLoomWill',
+    'OctopusOlly', 'ThermistorTess', 'CrimpChris', 'BowdenBeth', 'ChamberCharlie', 'RetractRay', 'LDO_Lou',
+    'MeshMaya', 'InputIvy', 'OrcaOscar', 'SliceSteve', 'BrimBrenda', 'SkirtSkye', 'SeamSeb', 'TreeTrina'],
+  weekly: { title: 'Thank-you plaque #3', date: '2026-12-14', file: 'voron_cube', note: '53 names on the base, printed live on camera. Kept on the wall behind the printer.' },
+};
+
+// the build (streamed live for supporters only), then calibration, then donor month
+export const BUILD_LOG = [
+  { step: 'Unbox and check every part', done: true, date: '2026-12-01', stream: '2 h 10 m' },
+  { step: 'Frame (squared to 0.1 mm)', done: true, date: '2026-12-02', stream: '3 h 05 m' },
+  { step: 'A/B drives and gantry', done: true, date: '2026-12-04', stream: '4 h 20 m' },
+  { step: 'Z drives and belts', done: true, date: '2026-12-06', stream: '2 h 45 m' },
+  { step: 'Bed, heater, thermal fuse', done: true, date: '2026-12-07', stream: '1 h 50 m' },
+  { step: 'Electronics: Octopus, Pi 5, power supply, wiring', done: true, date: '2026-12-09', stream: '5 h 30 m' },
+  { step: 'Stealthburner, Clockwork 2, Revo hotend', done: true, date: '2026-12-11', stream: '3 h 15 m' },
+  { step: 'Safety install: auto extinguisher, smoke + heat detectors, metal tray, UPS', done: true, date: '2026-12-12', stream: '2 h 40 m' },
+  { step: 'Home Assistant: sensors, power-meter plug, automations (smoke = power cut)', done: true, date: '2026-12-13', stream: '2 h 05 m' },
+  { step: 'Klipper, Moonraker, Mainsail, first power on', done: true, date: '2026-12-14', stream: '1 h 55 m' },
+  { step: 'Calibration: PID, QGL, Z offset, bed mesh, input shaper, pressure advance, flow', now: true, date: '2026-12-18', stream: 'LIVE now' },
+  { step: 'Test prints (Voron cube, temp tower, tolerance) and a 24 h burn-in with a person watching', date: 'next' },
+  { step: 'Safety test: smoke alarm cuts power, UPS safe stop, fire suppression check', date: 'next' },
+  { step: 'Donor month starts: supporters pick and queue the prints', date: 'after tests' },
+  { step: 'Open to everyone', date: 'after donor month' },
+];
+
 export const SAFETY = [
   { name: 'Thermal runaway protection', state: 'On (Klipper verify_heater)', ok: true },
   { name: 'Smoke and heat detectors', state: 'OK. Home Assistant cuts power with the smart plug and alerts moderators.', ok: true },
