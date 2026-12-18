@@ -301,3 +301,6 @@ select.wide { width: 100%; }
 #page-mainsail.active { display: flex; flex-direction: column; gap: 8px; height: calc(100vh - 80px); }
 .ms-bar { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; font-size: 13px; color: var(--muted, #aaa); }
 .ms-frame { flex: 1; width: 100%; min-height: 480px; border: 1px solid #333; border-radius: 6px; background: #121212; }
+
+.donate{display:block;margin:12px 10px;padding:8px 10px;border-radius:6px;background:#2a1d1d;color:#ff8a80;font-size:12px;text-align:center;text-decoration:none;border:1px solid #5a2a2a}
+.donate:hover{background:#3a2222;color:#ffb4ab}

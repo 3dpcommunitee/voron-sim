@@ -1,0 +1,17 @@
+# Voron 2.4 350 simulator kit
+#   Start:  docker compose up -d --build
+#   Open:   http://localhost   (Mainsail)
+#   Orca:   physical printer "Octo/Klipper", host  localhost:7125
+#   Stop:   docker compose down
+services:
+  voron-sim:
+    build: .
+    image: voron-sim-kit
+    container_name: voron-sim
+    hostname: voron-sim
+    restart: unless-stopped
+    ports:
+      - "80:80"       # Mainsail
+      - "7125:7125"   # Moonraker API (OrcaSlicer connects here)
+    volumes:
+      - ./printer_data:/home/pi/printer_data

@@ -1,0 +1,16 @@
+{
+    "type": "machine",
+    "name": "Voron 2.4 350 Sim Kit",
+    "inherits": "Voron 2.4 350 0.4 nozzle",
+    "from": "User",
+    "instantiation": "true",
+    "printer_settings_id": "Voron 2.4 350 Sim Kit",
+    "host_type": "octoprint",
+    "print_host": "localhost:7125",
+    "print_host_webui": "http://localhost",
+    "gcode_flavor": "klipper",
+    "use_relative_e_distances": "1",
+    "printable_height": "310",
+    "machine_start_gcode": "M190 S[bed_temperature_initial_layer_single]\nM104 S150\nM109 S150\nPRINT_START EXTRUDER=[nozzle_temperature_initial_layer] BED=[bed_temperature_initial_layer_single]\nM109 S[nozzle_temperature_initial_layer]",
+    "machine_end_gcode": "PRINT_END"
+}

@@ -4,6 +4,8 @@
 // The printer itself is the simulator's printer (the host).
 
 const ROOT = '/home/pi/printer_data';
+// Donate link shown in the Mainsail side bar (same file as kit/config/.theme/navi.json)
+const NAVI_JSON = JSON.stringify([{ title: 'Support the community printer', href: 'https://3dpcommunitee.github.io/voron-sim/launch/#money', target: '_blank', position: 90, icon: 'M12,21.35L10.55,20.03C5.4,15.36 2,12.27 2,8.5C2,5.41 4.42,3 7.5,3C9.24,3 10.91,3.81 12,5.08C13.09,3.81 14.76,3 16.5,3C19.58,3 22,5.41 22,8.5C22,12.27 18.6,15.36 13.45,20.03L12,21.35Z' }]);
 const DB_KEY = 'voronsim.moonraker.db';
 const HIST_KEY = 'voronsim.moonraker.history';
 const VERSION = 'v0.9.3-sim';
@@ -360,6 +362,7 @@ export class MoonrakerSim {
   readFile(root, path) {
     if (root === 'gcodes') { const f = this.host.files().find((x) => x.name === path); return f ? f.text : null; }
     if (root === 'config' && path === 'printer.cfg') return this.host.configText();
+    if (root === 'config' && path === '.theme/navi.json') return NAVI_JSON;
     if (root === 'logs' && path === 'klippy.log') return this.store.map((x) => x.message).join('\n') + '\n';
     return null;
   }
@@ -488,12 +491,16 @@ export class MoonrakerSim {
       case 'server.files.roots': return ['gcodes', 'config', 'logs', 'config_examples', 'docs'].map((name) => ({ name, path: `${ROOT}/${name}`, permissions: name === 'gcodes' || name === 'config' ? 'rw' : 'r' }));
       case 'server.files.list': return this.dirInfo(p.root || 'gcodes');
       case 'server.files.get_directory': {
+        if (String(p.path || '').replace(/^\/+|\/+$/g, '') === 'config/.theme') {
+          return { dirs: [], files: [{ filename: 'navi.json', modified: now() - 60, size: NAVI_JSON.length, permissions: 'r' }], disk_usage: { total: 32e9, used: 8e9, free: 24e9 }, root_info: { name: 'config', permissions: 'rw' } };
+        }
         const root = this.splitPath(p.path || 'gcodes').root;
         const files = this.dirInfo(root).map((f) => {
           const base = { filename: f.path, modified: f.modified, size: f.size, permissions: f.permissions };
           return p.extended && root === 'gcodes' ? { ...this.metadata(f.path), ...base } : base;
         });
-        return { dirs: [], files, disk_usage: { total: 32e9, used: 8e9, free: 24e9 }, root_info: { name: root, permissions: root === 'gcodes' || root === 'config' ? 'rw' : 'r' } };
+        const dirs = root === 'config' && String(p.path || '').replace(/^\/+|\/+$/g, '') === 'config' ? [{ dirname: '.theme', modified: now() - 60, size: 4096, permissions: 'r' }] : [];
+        return { dirs, files, disk_usage: { total: 32e9, used: 8e9, free: 24e9 }, root_info: { name: root, permissions: root === 'gcodes' || root === 'config' ? 'rw' : 'r' } };
       }
       case 'server.files.metadata': { const m = this.metadata(p.filename); if (!m) throw new RpcError(404, `Metadata not available for <${p.filename}>`); return m; }
       case 'server.files.metascan': { const m = this.metadata(p.filename); if (!m) throw new RpcError(404, `File not found: ${p.filename}`); return m; }
@@ -578,7 +585,7 @@ export class MoonrakerSim {
         if (method === 'DELETE') { const r = await this.call('server.files.delete_file', { path: `${root}/${rel}` }); return json(200, { result: r }); }
         const text = this.readFile(root, rel);
         if (text === null) return err(404, `File does not exist: ${root}/${rel}`);
-        return { status: 200, type: 'text/plain', body: text };
+        return { status: 200, type: rel.endsWith('.json') ? 'application/json' : 'text/plain', body: text };
       }
       if (path === '/server/database/item' || path === '/server/database/list') {
         const ns = u.searchParams.get('namespace');
