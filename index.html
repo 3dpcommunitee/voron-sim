@@ -50,6 +50,7 @@
   <nav>
     <a href="#dashboard" class="nav active" data-page="dashboard"><svg><use href="#i-dash"/></svg>Sim dashboard</a>
     <a href="#mainsail" class="nav" data-page="mainsail"><svg><use href="#i-dash"/></svg>Mainsail</a>
+    <a href="#cosmetics" class="nav" data-page="cosmetics"><svg><use href="#i-cube"/></svg>Cosmetics</a>
     <a href="#console" class="nav" data-page="console"><svg><use href="#i-console"/></svg>Console</a>
     <a href="#files" class="nav" data-page="files"><svg><use href="#i-files"/></svg>G-Code Files</a>
     <a href="#machine" class="nav" data-page="machine"><svg><use href="#i-machine"/></svg>Machine</a>
@@ -182,9 +183,7 @@
               <select id="v-color" class="mini" aria-label="Line color">
                 <option value="layer">Color: height</option><option value="type">Color: line type</option><option value="speed">Color: speed</option><option value="filament">Color: filament</option>
               </select>
-              <select id="v-th" class="mini" aria-label="Toolhead colors">
-                <option value="voron">Toolhead: black/red</option><option value="orange-blue">Toolhead: orange/blue</option><option value="black-blue">Toolhead: black/blue</option><option value="grey-red">Toolhead: grey/red</option>
-              </select>
+              <a class="btn small" href="#cosmetics" title="Change the printer colors">Colors</a>
               <button class="btn small" id="v-cam">Camera</button>
               <button class="btn small" id="v-reset">Reset view</button>
               <button class="btn small" id="v-focus">Zoom to print</button>
@@ -231,6 +230,11 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <!-- ================= COSMETICS (printer colors, still 3D view) ================= -->
+    <section class="page" id="page-cosmetics">
+      <iframe id="cosmetics-frame" class="cosmetics-frame" title="Cosmetics: printer colors"></iframe>
     </section>
 
     <!-- ================= HOME (Orca-style start page) ================= -->

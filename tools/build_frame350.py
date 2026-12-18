@@ -35,9 +35,16 @@ def material(n):
     if re.search(r'Octopus$|Octopus/|Raspberry Pi|raspberry_pi|PCB|Mini12864 Screen', leaf + '/'): return 'pcb'
     if re.search(r'6020|Impeller|Filter Element', leaf): return 'fan'
     if 'Front_Skirt_Logo' in leaf: return 'logo'   # own mesh, not simplified (sharp letters)
-    if re.search(r'Z_Belt_Cover|Z Belt Cover|Exhaust Grill|Door Handle|Tensioner|Belt Clamp|Belt_Guard|Front Idler|Z Idler|Kill Button', leaf):
-        return 'red'
-    return 'black'
+    # Printed parts follow the Voron-2 STL names: files with "[a]_" are accent color, the rest primary.
+    if re.search(r'^(Belt_Guard|Tensioner [AB]|Cable Cover|D2F_Endstop_Pod|Hall Effect Endstop Pod|Exhaust Grill|'
+                 r'60mm_exhaust_fan_grill|Exhaust Mount|Fan Grill|Chain Retainer Bracket|chain_retainer_bracket|'
+                 r'XY Cable Chain Bridge|Z Belt Clamp|Base Plate|Z Tensioner|Kill Button)', leaf):
+        return 'accent'
+    # bought parts (not printed): connectors, switches, inlet, relay, SD card, corner brackets, PCBs
+    if re.search(r'^(221-415|800[89]:|BSP Bowden|IEC GS|KW10|Main Relay|SD$|SOLID$|Switch$|c-3-|90deg Corner|'
+                 r'Octopus$|VORONDESIGN_XY-Endstop|Rear Cover)', leaf):
+        return 'hw'
+    return 'primary'
 
 def group(n):
     if '/Gantry:1/X Axis:' in n: return 'xbeam'
@@ -110,7 +117,7 @@ for key in data.files:
     buckets.setdefault(g, {}).setdefault(m, []).append((v, f))
 
 TARGET = {'glass': 2000, 'panel': 3000, 'frame': 60000, 'belt': 6000, 'steel': 15000, 'motor': 12000,
-          'alu': 20000, 'ptfe': 100000, 'pcb': 12000, 'fan': 6000, 'red': 25000, 'logo': 100000, 'logodark': 100000, 'black': 60000}
+          'alu': 20000, 'ptfe': 100000, 'pcb': 12000, 'fan': 6000, 'accent': 40000, 'logo': 100000, 'logodark': 100000, 'primary': 70000, 'hw': 8000}
 SHARE = {'static': 1.0, 'gantry': 0.6, 'xbeam': 0.4}
 
 for g, mats in buckets.items():

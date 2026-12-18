@@ -52,6 +52,7 @@ COPY kit/start.sh /usr/local/bin/start.sh
 COPY kit/faults/ /home/pi/faults/
 # simulated chamber camera (the same 3D model as the browser version)
 COPY camera.html /home/pi/camera/camera.html
+COPY cosmetics.html favicon.svg /home/pi/camera/
 COPY js/ /home/pi/camera/js/
 COPY vendor/three.bundle.min.js /home/pi/camera/vendor/three.bundle.min.js
 COPY models/ /home/pi/camera/models/

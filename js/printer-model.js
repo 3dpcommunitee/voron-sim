@@ -29,7 +29,42 @@ const M = {
   pcb: new THREE.MeshStandardMaterial({ color: 0x1f5135, metalness: 0.2, roughness: 0.6 }),
   panel: new THREE.MeshStandardMaterial({ color: 0x16171a, metalness: 0.1, roughness: 0.8, side: THREE.DoubleSide }),
   glass: new THREE.MeshStandardMaterial({ color: 0x9fb4c8, metalness: 0.1, roughness: 0.05, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }),
+  hw: new THREE.MeshStandardMaterial({ color: 0x1b1c1f, metalness: 0.3, roughness: 0.6 }),
 };
+M.thMain = M.black.clone(); // toolhead printed parts (main / accent)
+M.thAccent = M.red.clone();
+
+// Cosmetics: the colors people can change. Printed parts follow the Voron-2 STL names
+// ("[a]_" files are accent, the rest primary). Values are '#rrggbb'.
+export const COSMETIC_PARTS = [
+  ['primary', 'Printed parts (primary)', 'Most printed parts: skirts, A/B drives, XY joints, Z drives, Z joints, idlers, clips, brackets'],
+  ['accent', 'Printed parts (accent)', 'Voron "[a]_" files: belt tensioners and guards, Z belt clips, Z drive base plates, fan grills, endstop pods, cable cover, logo'],
+  ['thMain', 'Toolhead (main)', 'Stealthburner and Clockwork printed body'],
+  ['thAccent', 'Toolhead (accent)', 'Stealthburner accent parts (LED diffuser cover, latch and cover parts)'],
+  ['frame', 'Extrusions (frame)', '2020 aluminium extrusions: black or silver are common'],
+  ['rail', 'Linear rails', 'MGN9 / MGN12 rails: steel, or black (DLC / coated)'],
+  ['motor', 'Stepper motors', 'Motor cases'],
+  ['panel', 'Opaque panels', 'Back and bottom panels (ACM / Dibond)'],
+];
+export const COSMETIC_PRESETS = {
+  'Voron black / red': { primary: '#24262b', accent: '#d2232a', thMain: '#24262b', thAccent: '#d2232a', frame: '#33363d', rail: '#b8bec8', motor: '#2b2f36', panel: '#16171a' },
+  'Orange / blue': { primary: '#f26a1b', accent: '#2a62d6', thMain: '#f26a1b', thAccent: '#2a62d6', frame: '#33363d', rail: '#b8bec8', motor: '#2b2f36', panel: '#16171a' },
+  'Black / blue': { primary: '#24262b', accent: '#2a62d6', thMain: '#24262b', thAccent: '#2a62d6', frame: '#33363d', rail: '#b8bec8', motor: '#2b2f36', panel: '#16171a' },
+  'Grey / red': { primary: '#8b9099', accent: '#d2232a', thMain: '#8b9099', thAccent: '#d2232a', frame: '#33363d', rail: '#b8bec8', motor: '#2b2f36', panel: '#16171a' },
+  'Silver frame / green': { primary: '#2a2c30', accent: '#2fbf4a', thMain: '#2a2c30', thAccent: '#2fbf4a', frame: '#c2c7cf', rail: '#b8bec8', motor: '#2b2f36', panel: '#e6e6e6' },
+  'Purple / yellow': { primary: '#5b2a86', accent: '#f2c318', thMain: '#5b2a86', thAccent: '#f2c318', frame: '#33363d', rail: '#26282c', motor: '#2b2f36', panel: '#16171a' },
+};
+export const COSMETIC_DEFAULT = COSMETIC_PRESETS['Voron black / red'];
+const COS_MATS = { primary: [M.black], accent: [M.red], thMain: [M.thMain], thAccent: [M.thAccent], frame: [M.frame, M.frameEdge], rail: [M.rail], motor: [M.motor], panel: [M.panel] };
+// Set the colors (missing keys keep their color). Shared by all printer models on the page.
+export function setCosmetics(c) {
+  for (const [k, mats] of Object.entries(COS_MATS)) {
+    if (!c || !/^#[0-9a-f]{6}$/i.test(c[k] || '')) continue;
+    for (const m of mats) m.color.set(c[k]);
+  }
+  // the logo letters: accent face, darker sides
+  M.logoDark.color.copy(M.red.color).multiplyScalar(0.45);
+}
 
 export const TOOLHEAD_COLORS = { voron: [0x24262b, 0xd2232a], 'orange-blue': [0xf26a1b, 0x2a62d6], 'black-blue': [0x24262b, 0x2a62d6], 'grey-red': [0x8b9099, 0xd2232a] };
 
@@ -108,8 +143,8 @@ export class PrinterModel {
     this.endstopMats = {};
     this.basicFrame = []; // basic shapes that the CAD frame replaces
     this.glassMeshes = [];
-    this.thMain = M.black.clone(); // toolhead print colors (main / accent), see setToolheadColors
-    this.thAccent = M.red.clone();
+    this.thMain = M.thMain; // toolhead print colors (main / accent), see setCosmetics
+    this.thAccent = M.thAccent;
     this.cad = false;
     this.build();
     this.loadCad();
@@ -151,7 +186,7 @@ export class PrinterModel {
       const [st, ga, xb] = await Promise.all(['printer_static', 'printer_gantry', 'printer_xbeam']
         .map((n) => loadVsm(MODEL_URL + n + '.vsm.gz')));
       const mats = { frame: M.frame, steel: M.rail, alu: M.alu, motor: M.motor, belt: M.belt, ptfe: M.ptfe,
-        fan: M.fan, red: M.red, logo: M.red, logodark: M.logoDark, black: M.black, pcb: M.pcb, panel: M.panel, glass: M.glass };
+        fan: M.fan, red: M.red, accent: M.red, logo: M.red, logodark: M.logoDark, black: M.black, primary: M.black, hw: M.hw, pcb: M.pcb, panel: M.panel, glass: M.glass };
       const group = (set) => {
         const grp = new THREE.Group();
         for (const [name, geo] of Object.entries(set)) {
@@ -229,6 +264,8 @@ export class PrinterModel {
     this.thMain.color.setHex(c[0]); this.thAccent.color.setHex(c[1]);
     if (this.onChange) this.onChange();
   }
+
+  setCosmetics(c) { setCosmetics(c); if (this.onChange) this.onChange(); }
 
   // Show or hide the clear panels and doors (they come with the CAD frame).
   setPanels(on) { for (const m of this.glassMeshes) m.visible = on; if (this.onChange) this.onChange(); }

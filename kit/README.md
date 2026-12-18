@@ -58,6 +58,13 @@ Open it alone at `http://localhost/camera/camera.html`. Other colors: in
 `printer_data/config/moonraker.conf`, change `stream_url` to for example
 `/camera/camera.html?toolhead=orange-blue&filament=2a62d6`.
 
+## Cosmetics (printer colors)
+
+Mainsail's side menu has **Cosmetics (printer colors)** (or open `http://localhost/camera/cosmetics.html`).
+It shows the printer standing still. Pick colors for the primary and accent printed parts
+(Voron's `[a]_` files are accent), the toolhead, extrusions, rails, motors and panels. The
+camera uses the same colors. "Copy share link" makes a link with your colors in it.
+
 ## Fault simulator (troubleshooting practice)
 
 Open **http://localhost/faults/** (or "Fault simulator" in the Mainsail side bar). Switch on a

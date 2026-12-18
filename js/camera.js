@@ -69,7 +69,13 @@ async function standalone() {
   viewer.colorMode = 'filament';
   window.__camViewer = viewer;
   viewer.filamentColor = parseInt(params.get('filament') || 'd2232a', 16);
-  viewer.model.setToolheadColors(params.get('toolhead') || 'voron');
+  if (params.get('toolhead')) viewer.model.setToolheadColors(params.get('toolhead'));
+  else {
+    // colors from the Cosmetics page (same site), and live changes
+    const cos = () => { try { const c = JSON.parse(localStorage.getItem('voronsim.cosmetics') || 'null'); if (c) viewer.model.setCosmetics(c); } catch { /* ignore */ } };
+    cos();
+    addEventListener('storage', (e) => { if (e.key === 'voronsim.cosmetics') cos(); });
+  }
   viewer.attachCamera(canvas);
   addEventListener('resize', () => viewer.render());
 

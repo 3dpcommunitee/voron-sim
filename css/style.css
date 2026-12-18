@@ -344,3 +344,8 @@ body:not(.mode-prepare) #ob-slice, body:not(.mode-preview) #ob-print { display: 
   .ob-right { display: none; }
 }
 .sidebar .logo { display: none; }
+#page-mainsail.active { height: calc(100vh - var(--ob) - 80px); }
+#page-cosmetics.active { display: flex; height: calc(100vh - var(--ob) - 80px); min-height: 520px; }
+.cosmetics-frame { flex: 1; width: 100%; border: 1px solid #333; border-radius: 6px; background: #121212; }
+@media (max-width: 760px) { #page-cosmetics.active { height: auto; } .cosmetics-frame { height: 190vh; } }
+a.btn { text-decoration: none; }

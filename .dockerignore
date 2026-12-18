@@ -3,6 +3,8 @@
 !kit/
 kit/printer_data/
 !camera.html
+!cosmetics.html
+!favicon.svg
 !js/
 !vendor/three.bundle.min.js
 !models/

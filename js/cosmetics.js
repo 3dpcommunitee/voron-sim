@@ -1,0 +1,88 @@
+// Cosmetics page: a still 3D Voron 2.4 350 with color pickers for the printed parts,
+// extrusions, rails, motors and panels. Colors are kept in localStorage ('voronsim.cosmetics'),
+// so the simulator (same site) uses them too. A share link keeps the colors in the URL hash.
+import { Viewer } from './viewer.js';
+import { COSMETIC_PARTS, COSMETIC_PRESETS, COSMETIC_DEFAULT, setCosmetics } from './printer-model.js';
+
+const KEY = 'voronsim.cosmetics';
+const $ = (id) => document.getElementById(id);
+
+function fromHash() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  const c = {};
+  for (const [k] of COSMETIC_PARTS) { const v = h.get(k); if (v && /^[0-9a-f]{6}$/i.test(v)) c[k] = '#' + v.toLowerCase(); }
+  return Object.keys(c).length ? c : null;
+}
+function load() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { /* ignore */ }
+  return { ...COSMETIC_DEFAULT, ...saved, ...(fromHash() || {}) };
+}
+let colors = load();
+
+const viewer = new Viewer($('view'));
+viewer.grid && (viewer.grid.visible = false);
+setCosmetics(colors);
+// park the toolhead in the middle, gantry up a little: nothing moves on this page
+const park = () => viewer.setToolhead(175, 175, 60);
+park();
+setTimeout(park, 1500); setTimeout(park, 4000); // after the CAD meshes load
+const front = () => {
+  viewer.camera.position.set(175, -1250, 420);
+  viewer.controls.target.set(175, 200, 170);
+  viewer.controls.update(); viewer.render();
+};
+front();
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(colors)); } catch { /* private mode */ }
+}
+function apply() { setCosmetics(colors); viewer.render(); save(); }
+
+const pickers = {};
+for (const [k, label, help] of COSMETIC_PARTS) {
+  const row = document.createElement('label'); row.className = 'part';
+  const inp = document.createElement('input'); inp.type = 'color'; inp.value = colors[k];
+  const b = document.createElement('b'); b.textContent = label;
+  const code = document.createElement('code'); code.textContent = colors[k];
+  b.append(code);
+  const sm = document.createElement('small'); sm.textContent = help;
+  inp.addEventListener('input', () => { colors[k] = inp.value; code.textContent = inp.value; apply(); });
+  row.append(inp, b, sm);
+  $('c-parts').append(row);
+  pickers[k] = { inp, code };
+}
+function setAll(c) {
+  colors = { ...COSMETIC_DEFAULT, ...c };
+  for (const [k, p] of Object.entries(pickers)) { p.inp.value = colors[k]; p.code.textContent = colors[k]; }
+  apply();
+}
+
+for (const name of Object.keys(COSMETIC_PRESETS)) {
+  const o = document.createElement('option'); o.value = name; o.textContent = name; $('c-preset').append(o);
+}
+$('c-preset').addEventListener('change', (e) => { if (e.target.value) setAll(COSMETIC_PRESETS[e.target.value]); e.target.value = ''; });
+$('c-default').addEventListener('click', () => setAll(COSMETIC_DEFAULT));
+
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 2200); }
+$('c-share').addEventListener('click', async () => {
+  const h = new URLSearchParams();
+  for (const [k] of COSMETIC_PARTS) h.set(k, colors[k].slice(1));
+  let base = location.href.split('#')[0];
+  try { if (window.top !== window && window.top.location.origin === location.origin) base = new URL('cosmetics.html', location.href).href; } catch { /* other origin */ }
+  const url = base + '#' + h.toString();
+  try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch { prompt('Copy this link:', url); }
+});
+$('c-png').addEventListener('click', () => {
+  viewer.render();
+  const a = document.createElement('a');
+  a.href = viewer.renderer.domElement.toDataURL('image/png');
+  a.download = 'my-voron-colors.png';
+  a.click();
+});
+$('c-reset').addEventListener('click', () => viewer.resetCamera());
+$('c-front').addEventListener('click', front);
+let panels = true;
+$('c-panels').addEventListener('click', (e) => { panels = !panels; viewer.model.setPanels(panels); e.target.textContent = 'Panels: ' + (panels ? 'on' : 'off'); });
+if (fromHash()) save();
+if (new URLSearchParams(location.search).has('debug')) window.__cos = { viewer, get colors() { return colors; } };
