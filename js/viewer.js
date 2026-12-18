@@ -25,6 +25,9 @@ export class Viewer {
     this.camera.up.set(0, 0, 1);
     this.controls = new THREE.OrbitControls(this.camera, this.renderer.domElement);
     this.controls.addEventListener('change', () => this.render());
+    // zoom limits: the printer can get small, but never disappears
+    this.controls.minDistance = 40;
+    this.controls.maxDistance = 2200;
     this.scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x202020, 1.6));
     const sun = new THREE.DirectionalLight(0xffffff, 1.6);
     sun.position.set(-300, -500, 900);

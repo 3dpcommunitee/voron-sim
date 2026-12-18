@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Board swap (Voron sim kit)</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #121212; color: #e8e8e8; font: 14px/1.45 Roboto, "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 18px; }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  .muted { color: #9aa0a6; }
+  .card { background: #1e1e1e; border: 1px solid #2c2c2c; border-radius: 6px; padding: 14px; margin: 12px 0; }
+  select, button { font: inherit; color: #eee; background: #2a2b2e; border: 1px solid #3a3b3f; border-radius: 4px; padding: 7px 12px; }
+  button.primary { background: #d2232a; border-color: #d2232a; color: #fff; }
+  button[disabled] { opacity: .5; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  ul { font: 12px/1.5 "DejaVu Sans Mono", Consolas, monospace; max-height: 320px; overflow: auto; }
+  #msg { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Board swap</h1>
+  <p class="muted">Change the controller board of the simulated printer. This page reads printer.cfg from Moonraker, changes only the board side (pins, stepper drivers, MCU chip, display pins), saves it (the old file is kept as a backup) and restarts the firmware. The simulated machine then follows the new pins.</p>
+  <div class="card">
+    <div class="row">
+      <span>Now: <b id="now">…</b></span>
+    </div>
+    <p></p>
+    <div class="row">
+      <select id="pick"></select>
+      <button class="primary" id="go">Swap board and restart</button>
+    </div>
+    <p class="muted" id="info"></p>
+    <p id="msg"></p>
+    <ul id="changes"></ul>
+  </div>
+</main>
+<script type="module">
+import { BOARDS, swapBoard, detectBoard } from './js/boards.js';
+const $ = (id) => document.getElementById(id);
+let cfg = '';
+const api = (p, o) => fetch(p, o).then((r) => { if (!r.ok) throw new Error(p + ': HTTP ' + r.status); return r; });
+for (const b of BOARDS) { const o = document.createElement('option'); o.value = b.id; o.textContent = b.name; $('pick').append(o); }
+function show() {
+  const now = detectBoard(cfg);
+  $('now').textContent = now ? now.name : 'not known (pins do not match a stock board)';
+  const b = BOARDS.find((x) => x.id === $('pick').value);
+  $('info').textContent = `${b.chip} · ${b.driverText}. ${b.note}`;
+  $('go').disabled = !!now && now.id === b.id;
+}
+async function load() {
+  cfg = await (await api('/server/files/config/printer.cfg?t=' + Date.now())).text();
+  $('pick').value = detectBoard(cfg)?.id || 'octopus';
+  show();
+}
+$('pick').addEventListener('change', show);
+$('go').addEventListener('click', async () => {
+  const b = BOARDS.find((x) => x.id === $('pick').value);
+  $('go').disabled = true;
+  try {
+    const r = swapBoard(cfg, b.id);
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    for (const [name, text] of [[`printer-backup-${stamp}.cfg`, cfg], ['printer.cfg', r.text]]) {
+      const fd = new FormData();
+      fd.append('root', 'config');
+      fd.append('file', new Blob([text], { type: 'text/plain' }), name);
+      await api('/server/files/upload', { method: 'POST', body: fd });
+    }
+    $('changes').textContent = '';
+    for (const c of r.changes) { const li = document.createElement('li'); li.textContent = c; $('changes').append(li); }
+    $('msg').textContent = `Saved ${r.changes.length} changes for the ${b.name} (backup: printer-backup-${stamp}.cfg). Restarting…`;
+    await api('/printer/firmware_restart', { method: 'POST' });
+    $('msg').textContent += '\nFirmware restart sent. Open Mainsail to see the printer come back.';
+    await load();
+  } catch (e) {
+    $('msg').textContent = 'Error: ' + e.message;
+    $('go').disabled = false;
+  }
+});
+load().catch((e) => { $('now').textContent = 'Moonraker not reached (' + e.message + ')'; });
+</script>
+</body>
+</html>

@@ -53,6 +53,7 @@ HEATERS = {   # heater pin: thermistor pin, watts, heat capacity J/K, loss W/K
     'PA3': dict(name='heater_bed', sensor='PF3', watts=750., cap=2600., loss=3.6, fan_loss=0.0),
 }
 FANS = {'PA8': 'fan', 'PE5': 'hotend_fan', 'PD12': 'controller_fan'}
+HEATERS_STOCK = dict(HEATERS)
 PULLUP = 4700.
 DEBUG = bool(os.environ.get('SIM_DEBUG'))
 TS_CAL30, TS_CAL110 = 943, 1210     # STM32F446 internal temperature sensor calibration
@@ -79,6 +80,119 @@ FAULTS = {
     'mcu_disconnect': 'USB cable from Pi to Octopus unplugged',
 }
 TMC_FAULT_UART = {'tmc_x_overtemp': 'PC4', 'tmc_y_short': 'PD11', 'tmc_z_uart_dead': 'PC6'}
+FAN_PIN = ['PA8']           # part cooling fan pin (for the hotend heat loss)
+BOARD = {'name': 'BigTreeTech Octopus 1.1 (stock wiring)'}
+
+
+# ---------------------------------------------------------------- wiring from printer.cfg
+# The simulated machine is wired the way printer.cfg says. So after a board swap (for example
+# Octopus -> Leviathan) the motors, switches, heaters and fans follow the new pins. A pin with "!"
+# is inverted: the simulated part uses the level that makes the config right.
+def read_cfg(path, seen=None):
+    seen = seen or set()
+    secs, cur = {}, None
+    path = os.path.abspath(path)
+    if path in seen or not os.path.exists(path):
+        return secs
+    seen.add(path)
+    for raw in open(path, encoding='utf-8', errors='replace'):
+        if raw.startswith('#*#'):
+            break
+        line = raw.split('#')[0].split(';')[0].rstrip()
+        if not line.strip() or line[0] in ' \t':
+            continue
+        if line.startswith('['):
+            cur = line.strip()[1:-1].strip()
+            if cur.startswith('include '):
+                import glob
+                for f in sorted(glob.glob(os.path.join(os.path.dirname(path), cur[8:].strip()))):
+                    for k, v in read_cfg(f, seen).items():
+                        secs.setdefault(k, {}).update(v)
+                cur = None
+                continue
+            secs.setdefault(cur, {})
+            continue
+        if cur and (':' in line or '=' in line):
+            k, v = [x.strip() for x in line.replace('=', ':', 1).split(':', 1)]
+            secs[cur][k] = v
+    return secs
+
+
+def pin_of(v):
+    """'^!PB7' -> ('PB7', inverted)"""
+    v = (v or '').strip()
+    inv = '!' in v
+    return v.replace('^', '').replace('~', '').replace('!', '').split(':')[-1].strip(), inv
+
+
+def load_wiring(path, log=print):
+    secs = read_cfg(path)
+    if 'stepper_x' not in secs:
+        log('wiring: no usable printer.cfg at %s, stock Octopus wiring' % path)
+        return False
+    roles = [('stepper_x', 'a'), ('stepper_y', 'b'), ('stepper_z', 'z0'), ('stepper_z1', 'z1'),
+             ('stepper_z2', 'z2'), ('stepper_z3', 'z3'), ('extruder', 'e')]
+    motors = {}
+    for sec, role in roles:
+        c = secs.get(sec)
+        if not c or 'step_pin' not in c:
+            continue
+        step, _ = pin_of(c['step_pin'])
+        d, dinv = pin_of(c.get('dir_pin'))
+        en, einv = pin_of(c.get('enable_pin'))
+        try:
+            rd = float(c.get('rotation_distance', 40))
+            ms = int(c.get('microsteps', 16))
+            fs = int(c.get('full_steps_per_rotation', 200))
+            gr = 1.
+            if c.get('gear_ratio'):
+                for part in c['gear_ratio'].split(','):
+                    a, b = part.split(':')
+                    gr *= float(a) / float(b)
+            mm = rd / (fs * ms * gr)
+        except ValueError:
+            mm = {'a': MM_XY, 'b': MM_XY, 'e': MM_E}.get(role, MM_Z)
+        drv = None
+        for k, v in secs.items():
+            if k.startswith('tmc') and k.split(' ', 1)[-1] == sec:
+                drv = pin_of(v.get('uart_pin') or v.get('cs_pin'))[0]
+        motors[step] = dict(role=role, dir=d, pos=0 if dinv else 1, en=en, en_on=0 if einv else 1, mm=mm,
+                            uart=drv or ('nodrv_' + role), sec=sec)
+    ends = {}
+    for sec, name in (('stepper_x', 'x'), ('stepper_y', 'y'), ('stepper_z', 'z')):
+        v = secs.get(sec, {}).get('endstop_pin', '')
+        if v and 'virtual_endstop' not in v:
+            pn, inv = pin_of(v)
+            ends[pn] = (name, 0 if inv else 1)
+    if 'probe' in secs and secs['probe'].get('pin'):
+        pn, inv = pin_of(secs['probe']['pin'])
+        ends[pn] = ('probe', 0 if inv else 1)
+    heaters = {}
+    for sec, base in (('extruder', HEATERS_STOCK['PA2']), ('heater_bed', HEATERS_STOCK['PA3'])):
+        c = secs.get(sec, {})
+        if c.get('heater_pin') and c.get('sensor_pin'):
+            heaters[pin_of(c['heater_pin'])[0]] = dict(base, sensor=pin_of(c['sensor_pin'])[0])
+    fans = {}
+    for k, v in secs.items():
+        if v.get('pin') and (k == 'fan' or k.startswith(('heater_fan ', 'controller_fan ', 'fan_generic '))):
+            fans[pin_of(v['pin'])[0]] = k.split(' ')[-1]
+    if not motors or not heaters:
+        log('wiring: printer.cfg is missing steppers or heaters, stock Octopus wiring')
+        return False
+    MOTORS.clear(); MOTORS.update(motors)
+    ENDSTOPS.clear(); ENDSTOPS.update(ends)
+    HEATERS.clear(); HEATERS.update(heaters)
+    FANS.clear(); FANS.update(fans)
+    FAN_PIN[0] = next((p for p, n in fans.items() if n == 'fan'), 'PA8')
+    by_sec = {m['sec']: m['uart'] for m in motors.values()}
+    TMC_FAULT_UART.update({'tmc_x_overtemp': by_sec.get('stepper_x'), 'tmc_y_short': by_sec.get('stepper_y'),
+                           'tmc_z_uart_dead': by_sec.get('stepper_z')})
+    first = (secs.get('stepper_x', {}).get('step_pin') or '')
+    BOARD['name'] = next((l[9:].strip() for l in open(path, encoding='utf-8', errors='replace') if l.startswith('# Board: ')),
+                         'board with stepper_x step pin ' + first)
+    log('wiring from printer.cfg: %s (%d motors, %d switches, %d heaters, %d fans)' % (
+        BOARD['name'], len(motors), len(ends), len(heaters), len(fans)))
+    return True
 
 
 def thermistor_adc(temp_c):
@@ -260,7 +374,7 @@ class Machine:
         return pressed if hit else 1 - pressed
 
     def step_thermal(self, dt):
-        fan = self.pin_level.get('PA8', 0)
+        fan = self.pin_level.get(FAN_PIN[0], 0)
         for pin, h in HEATERS.items():
             name = h['name']
             duty = self.pin_level.get(pin, 0)
@@ -295,12 +409,14 @@ class Machine:
         return {'x': round(self.x, 4), 'y': round(self.y, 4), 'z': [round(v, 4) for v in self.z],
                 'nozzle_z': round(self.nozzle_height(), 4), 'e': round(self.e, 3),
                 'temps': {k: round(v, 2) for k, v in self.temps.items()}, 'chamber': round(self.chamber, 2),
-                'fan': round(self.pin_level.get('PA8', 0), 3), 'stalls': self.stalls,
-                'faults': sorted(self.faults)}
+                'fan': round(self.pin_level.get(FAN_PIN[0], 0), 3), 'stalls': self.stalls,
+                'faults': sorted(self.faults), 'board': BOARD['name']}
 
 
 class TmcDriver:
-    def __init__(self):
+    def __init__(self, spi=False):
+        self.spi = spi
+        self.last = 0       # SPI: the register of the last datagram (its data comes back next time)
         self.fault = None   # 'ot', 's2g' or 'uart'
         self.regs = {0x00: 0x00000141, 0x10: 0x00001f00, 0x6c: 0x10000053}
         self.ifcnt = 0
@@ -318,8 +434,13 @@ class TmcDriver:
             return 0x21000000 | 0x40
         if reg == 0x6f:          # DRV_STATUS: cs_actual = irun, standstill
             irun = (self.regs.get(0x10, 0) >> 8) & 0x1f
-            err = {'ot': 0x3, 's2g': 0x4}.get(self.fault, 0)   # otpw+ot / s2ga
+            if self.spi:         # TMC5160: ot bit 25 + otpw 26, s2ga bit 27
+                err = {'ot': 0x3 << 25, 's2g': 1 << 27}.get(self.fault, 0)
+            else:
+                err = {'ot': 0x3, 's2g': 0x4}.get(self.fault, 0)   # otpw+ot / s2ga
             return (irun << 16) | (1 << 31) | err
+        if reg == 0x04 and self.spi:   # IOIN of the TMC5160: version 0x30
+            return 0x30000000
         if reg == 0x01:
             return 0
         if reg == 0x6a:
@@ -381,8 +502,8 @@ class Mcu:
         self.machine = machine
         self.log = log
         self.t0 = time.monotonic()
-        self.tmc = {spec['uart']: TmcDriver() for spec in MOTORS.values()}
-        machine.tmc = self.tmc
+        self.cfg_path = None
+        self.new_drivers(machine)
         self.out = bytearray()
         self.reset(first=True)
 
@@ -408,9 +529,19 @@ class Mcu:
         self.adcs = {}
         self.douts = {}       # oid -> dict(pin, cycle, events)
         self.uarts = {}
+        self.spis = {}
         self.last_stats = self.now()
         if not first:
             self.log('MCU reset')
+            if self.cfg_path and load_wiring(self.cfg_path, self.log):
+                self.new_drivers(self.machine)
+
+    def new_drivers(self, machine):
+        self.tmc = {spec['uart']: TmcDriver() for spec in MOTORS.values()}
+        machine.tmc = self.tmc
+        for name in list(machine.faults):
+            if name in TMC_FAULT_UART:
+                machine.set_fault(name, True)
 
     # ---- sending
     def send(self, name, **params):
@@ -691,6 +822,44 @@ class Mcu:
                     resp = tmc_encode(msg)
         self.send('tmcuart_response', oid=oid, read=resp)
 
+    # ---- SPI (TMC5160 drivers, for example the Leviathan A/B motors)
+    def cmd_config_spi(self, oid, pin, cs_active_high):
+        self.spis[oid] = self.pinname(pin)
+
+    def cmd_config_spi_without_cs(self, oid):
+        self.spis[oid] = None
+
+    def cmd_spi_set_bus(self, oid, spi_bus, mode, rate):
+        pass
+
+    def cmd_spi_set_sw_bus(self, oid, miso_pin, mosi_pin, sclk_pin, mode, pulse_ticks):
+        pass
+
+    def cmd_config_spi_shutdown(self, oid, spi_oid, shutdown_msg):
+        pass
+
+    def spi_xfer(self, oid, data):
+        drv = self.tmc.get(self.spis.get(oid))
+        if drv is None or len(data) < 5 or drv.fault == 'uart':
+            return bytes(len(data))
+        drv.spi = True
+        reg = data[0] & 0x7f
+        val = (data[1] << 24) | (data[2] << 16) | (data[3] << 8) | data[4]
+        out_val = drv.read(drv.last) if drv.last is not None else 0
+        if data[0] & 0x80:
+            drv.write(reg, val)
+            drv.last = reg
+        else:
+            drv.last = reg
+        status = 0x01 if drv.fault else 0x00
+        return bytes([status, (out_val >> 24) & 0xff, (out_val >> 16) & 0xff, (out_val >> 8) & 0xff, out_val & 0xff]) + bytes(len(data) - 5)
+
+    def cmd_spi_send(self, oid, data):
+        self.spi_xfer(oid, data)
+
+    def cmd_spi_transfer(self, oid, data):
+        self.send('spi_transfer_response', oid=oid, response=self.spi_xfer(oid, data))
+
     # ---- time passes
     def run_until(self, t):
         m = self.machine
@@ -818,6 +987,7 @@ def main():
     ap.add_argument('--state', default='', help='host:port to serve the physical state as JSON lines (for 3D views)')
     ap.add_argument('--seed', type=int, default=None)
     ap.add_argument('--control', default='', help='host:port for the fault control HTTP API')
+    ap.add_argument('--config', default='', help='printer.cfg: wire the simulated machine the way it says (board swap)')
     ap.add_argument('--quiet', action='store_true')
     args = ap.parse_args()
 
@@ -825,8 +995,11 @@ def main():
         if not args.quiet:
             print('[octopus-sim] %s' % msg, flush=True)
 
+    if args.config:
+        load_wiring(args.config, log)
     machine = Machine(args.seed)
     mcu = Mcu(args.dict, machine, log)
+    mcu.cfg_path = args.config or None
     master, slave = pty.openpty()
     tty.setraw(master)
     tty.setraw(slave)

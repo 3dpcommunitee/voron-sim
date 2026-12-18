@@ -347,7 +347,7 @@ body:not(.mode-prepare) #ob-slice, body:not(.mode-preview) #ob-print { display: 
 #page-mainsail.active { height: calc(100vh - var(--ob) - 80px); }
 #page-cosmetics.active { display: flex; height: calc(100vh - var(--ob) - 80px); min-height: 520px; }
 .cosmetics-frame { flex: 1; width: 100%; border: 1px solid #333; border-radius: 6px; background: #121212; }
-@media (max-width: 760px) { #page-cosmetics.active { height: auto; } .cosmetics-frame { height: 190vh; } }
+@media (max-width: 760px) { #page-cosmetics.active { height: calc(100dvh - var(--ob) - 76px); min-height: 0; } main:has(#page-cosmetics.active) { padding: 6px; } }
 a.btn { text-decoration: none; }
 .board-card { margin-bottom: 12px; }
 .board-row { display: flex; gap: 8px; flex-wrap: wrap; }
