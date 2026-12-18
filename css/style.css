@@ -349,3 +349,8 @@ body:not(.mode-prepare) #ob-slice, body:not(.mode-preview) #ob-print { display: 
 .cosmetics-frame { flex: 1; width: 100%; border: 1px solid #333; border-radius: 6px; background: #121212; }
 @media (max-width: 760px) { #page-cosmetics.active { height: auto; } .cosmetics-frame { height: 190vh; } }
 a.btn { text-decoration: none; }
+.board-card { margin-bottom: 12px; }
+.board-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.board-row select { min-width: 240px; background: #151515; color: inherit; border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; }
+.board-changes { font-family: var(--mono); font-size: 12px; max-height: 220px; overflow: auto; margin: 6px 0; }
+.muted.small { font-size: 12px; }

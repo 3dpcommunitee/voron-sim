@@ -463,6 +463,20 @@
 
     <!-- ================= MACHINE (config) ================= -->
     <section class="page" id="page-machine">
+      <div class="card board-card">
+        <div class="card-head"><svg><use href="#i-machine"/></svg>Electronics (board swap)<span class="spacer"></span>
+          <span class="muted" id="board-now"></span>
+        </div>
+        <div class="card-body">
+          <div class="board-row">
+            <select id="board-pick" aria-label="Controller board"></select>
+            <button class="btn primary" id="board-swap">Swap board</button>
+          </div>
+          <p class="muted" id="board-info"></p>
+          <details id="board-changes-box" hidden><summary id="board-changes-sum"></summary><ul class="board-changes" id="board-changes"></ul></details>
+          <p class="muted small">Only the board side of printer.cfg changes: pins, stepper drivers (type and pins), MCU chip and display pins. Your sizes, speeds, currents and macros stay. Pins come from the stock Voron 2.4 config of each board.</p>
+        </div>
+      </div>
       <div class="card fill">
         <div class="card-head"><svg><use href="#i-machine"/></svg>printer.cfg<span class="spacer"></span>
           <span class="muted" id="cfg-counts"></span>

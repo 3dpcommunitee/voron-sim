@@ -1,5 +1,6 @@
 // Main page logic: dashboard, console, files, config editor, and the 3D playback.
 import { DEFAULT_CONFIG } from './default-config.js';
+import { BOARDS, swapBoard, detectBoard } from './boards.js';
 import { checkConfig, printerSettings } from './config.js';
 import { VirtualPrinter, GcodeError } from './printer.js';
 import { makeTestCube, LESSONS } from './sample-gcode.js';
@@ -125,6 +126,7 @@ function runCheck() {
   renderGutter(lastCheck.problems);
   renderProblems(lastCheck.problems);
   storeConfig(text.value);
+  renderBoard();
   return lastCheck;
 }
 
@@ -153,6 +155,30 @@ $('cfg-open').addEventListener('change', async (e) => {
   text.value = await f.text(); runCheck();
 });
 $('cfg-download').addEventListener('click', () => download('printer.cfg', text.value));
+
+// ================================================================ board swap (Machine page)
+function renderBoard() {
+  const now = detectBoard(text.value);
+  $('board-now').textContent = now ? 'Now: ' + now.name : 'Now: board not known';
+  const pick = $('board-pick');
+  const b = BOARDS.find((x) => x.id === pick.value) || BOARDS[0];
+  $('board-info').textContent = `${b.chip} · ${b.driverText}. ${b.note}`;
+  $('board-swap').disabled = !!now && now.id === b.id;
+}
+for (const b of BOARDS) { const o = document.createElement('option'); o.value = b.id; o.textContent = b.name; $('board-pick').append(o); }
+$('board-pick').addEventListener('change', renderBoard);
+$('board-swap').addEventListener('click', () => {
+  const b = BOARDS.find((x) => x.id === $('board-pick').value);
+  const r = swapBoard(text.value, b.id);
+  text.value = r.text;
+  const ul = $('board-changes'); ul.textContent = '';
+  for (const c of r.changes) { const li = document.createElement('li'); li.textContent = c; ul.append(li); }
+  $('board-changes-sum').textContent = `${r.changes.length} changes for the ${b.name}`;
+  $('board-changes-box').hidden = false;
+  startPrinter(runCheck());
+  logLine(`Board swap: ${b.name} (${r.changes.length} changes in printer.cfg). Klipper restarted.`);
+  renderBoard();
+});
 
 function download(name, content) {
   const a = document.createElement('a');
@@ -982,6 +1008,7 @@ try {
 }
 setSpeedUI();
 text.value = loadStoredConfig();
+$('board-pick').value = detectBoard(text.value)?.id || 'octopus';
 startPrinter(runCheck());
 try {
   preview = initPreview({

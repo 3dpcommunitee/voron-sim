@@ -157,6 +157,20 @@ test('line types from Orca, Prusa and Cura comments', () => {
   assert.deepEqual([f[2], f[4]], [2, 6]);
 });
 
+const { swapBoard, detectBoard } = await import('../js/boards.js');
+test('board swap: Leviathan and Spider pins, driver type, and back', () => {
+  assert.equal(detectBoard(DEFAULT_CONFIG).id, 'octopus');
+  const lev = swapBoard(DEFAULT_CONFIG, 'leviathan').text;
+  assert.equal(detectBoard(lev).id, 'leviathan');
+  assert.ok(lev.includes('[tmc5160 stepper_x]\ncs_pin: PE15\nspi_bus: spi4'));
+  assert.ok(!checkConfig(lev).problems.some((p) => p.severity === 'error'));
+  const sp = swapBoard(DEFAULT_CONFIG, 'spider').text;
+  assert.ok(!checkConfig(sp).problems.some((p) => p.severity === 'error'));
+  const back = swapBoard(lev, 'octopus').text;
+  assert.equal(detectBoard(back).id, 'octopus');
+  assert.ok(back.includes('[tmc2209 stepper_x]\nuart_pin: PC4'));
+});
+
 // Real Klipper (Pyodide, WebAssembly) in Node. Skip with NO_KLIPPER=1.
 if (!process.env.NO_KLIPPER) {
   try {
@@ -180,6 +194,12 @@ if (!process.env.NO_KLIPPER) {
       assert.equal(r.state, 'error');
       assert.ok(r.state_message.includes("Option 'speed' is not valid in section 'fan'"), r.state_message);
     });
+    for (const id of ['leviathan', 'spider']) {
+      test(`real Klipper: ${id} board swap starts and homes`, () => {
+        const r = run(swapBoard(DEFAULT_CONFIG, id).text, 'G28\nM114\n');
+        assert.equal(r.state, 'ready', r.state_message);
+      });
+    }
   } catch (e) {
     fail++; console.log('FAIL real Klipper could not start', '\n     ', e.message);
   }
