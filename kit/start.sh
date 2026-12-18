@@ -6,7 +6,7 @@ mkdir -p $D/config $D/logs $D/gcodes $D/comms $D/database
 for f in printer.cfg moonraker.conf; do
   [ -f "$D/config/$f" ] || cp "/home/pi/default-config/$f" "$D/config/$f"
 done
-[ -d "$D/config/.theme" ] || cp -r /home/pi/default-config/.theme "$D/config/.theme"
+mkdir -p "$D/config/.theme" && cp /home/pi/default-config/.theme/navi.json "$D/config/.theme/navi.json"   # side bar links (kept up to date)
 echo 47000 > $D/comms/host_temp
 chown -R pi:pi $D
 exec /usr/bin/supervisord -n -c /etc/supervisor/supervisord.conf

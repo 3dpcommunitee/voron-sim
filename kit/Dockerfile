@@ -46,7 +46,10 @@ COPY kit/mcu-sim/ /home/pi/mcu-sim/
 COPY kit/config/ /home/pi/default-config/
 COPY kit/nginx.conf /etc/nginx/sites-available/default
 COPY kit/supervisord.conf /etc/supervisor/conf.d/voron-sim.conf
+# let Moonraker (user pi) restart services, like "Restart Klipper" on a real Pi
+RUN sed -i 's/^chmod=0700/chmod=0777/' /etc/supervisor/supervisord.conf
 COPY kit/start.sh /usr/local/bin/start.sh
+COPY kit/faults/ /home/pi/faults/
 # simulated chamber camera (the same 3D model as the browser version)
 COPY camera.html /home/pi/camera/camera.html
 COPY js/ /home/pi/camera/js/

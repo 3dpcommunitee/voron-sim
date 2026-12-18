@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fault simulator - Voron Sim Kit</title>
+<style>
+  body { margin: 0; background: #121212; color: #e6e6e6; font: 15px/1.45 system-ui, sans-serif; }
+  header { padding: 14px 20px; background: #1e1e1e; border-bottom: 1px solid #333; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 20px; margin: 0; }
+  header a { color: #64b5f6; }
+  main { padding: 16px 20px; max-width: 1100px; }
+  .warn { background: #3a2a12; border: 1px solid #6b4a14; padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; }
+  .f { background: #1e1e1e; border: 1px solid #333; border-radius: 6px; padding: 12px 14px; margin-bottom: 10px; }
+  .f.on { border-color: #d2232a; box-shadow: 0 0 0 1px #d2232a inset; }
+  .top { display: flex; align-items: center; gap: 12px; }
+  .top h2 { font-size: 16px; margin: 0; flex: 1; }
+  button { background: #2d2d2d; color: #eee; border: 1px solid #555; border-radius: 4px; padding: 6px 14px; cursor: pointer; font-weight: 600; }
+  button.on { background: #d2232a; border-color: #d2232a; }
+  button.clear { background: #1b5e20; border-color: #2e7d32; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; font-size: 14px; }
+  .grid b { color: #9e9e9e; font-weight: 600; display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
+  code { background: #2a2a2a; padding: 1px 4px; border-radius: 3px; }
+  #st { font-size: 13px; color: #aaa; }
+  @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Fault simulator</h1>
+  <button class="clear" id="clear">Clear all faults</button>
+  <span id="st">Connecting ...</span>
+  <a href="/">Back to Mainsail</a>
+</header>
+<main>
+  <div class="warn">Switch on a fault, then use the printer in Mainsail the normal way (home, heat, level, print).
+  Klipper is real, so you see the real Klipper error. Faults stay on until you clear them.
+  After a fault that stops Klipper, clear the fault, then do <code>FIRMWARE_RESTART</code>.
+  If Klipper does not answer any more, use the power button in Mainsail &gt; Klipper &gt; Restart (the same as <code>sudo systemctl restart klipper</code> on a real Pi), then <code>FIRMWARE_RESTART</code>.</div>
+  <div id="list"></div>
+</main>
+<script>
+// what happens and what to check, for each fault
+const HELP = {
+  extruder_thermistor_open: ['Klipper stops at once: "MCU \'mcu\' shutdown: ADC out of range". The hotend temperature reads very low (open circuit = high resistance).',
+    'Thermistor wires and connector at the toolhead board or Octopus TH0. Wire broken inside the cable chain (check with a meter while you move the toolhead). Thermistor resistance at room temperature: about 100 kOhm.'],
+  extruder_thermistor_short: ['Klipper stops: "ADC out of range". The temperature reads very high.',
+    'Wires that touch (melted insulation near the heater block), crushed cable, thermistor pins bent together. Resistance near 0 Ohm = short.'],
+  extruder_thermistor_loose: ['The hotend temperature graph is noisy and jumps. PID cannot hold the temperature. Sometimes "ADC out of range".',
+    'Loose crimp or connector, thermistor not tight in the heater block, damaged wire in the cable chain. Watch the graph while you move the cable.'],
+  bed_thermistor_open: ['Klipper stops: "ADC out of range" for the bed sensor.',
+    'Bed thermistor wire and connector (TB on the Octopus). Bed wires can break where they bend when the bed is taken out.'],
+  extruder_heater_dead: ['Heat the hotend. After some time Klipper stops: "Heater extruder not heating at expected rate".',
+    'Heater cartridge resistance (24V 40W is about 14 Ohm, 60W about 10 Ohm). Connector at the toolhead board. Heater MOSFET output on the Octopus (HE0): measure 24V when heating. Fuse.'],
+  bed_heater_dead: ['Heat the bed. After some time Klipper stops: "Heater heater_bed not heating at expected rate".',
+    'SSR: the LED on the SSR should light when the bed heats. AC wiring and thermal fuse on the bed. Bed heater resistance (750W 120V is about 19 Ohm, 230V about 70 Ohm). Octopus HB output gives the SSR control voltage.'],
+  x_endstop_stuck: ['Home X: "Endstop x still triggered after retract". Mainsail Machine > Endstops shows x TRIGGERED all the time.',
+    'Endstop switch stuck, wrong NO/NC wiring, or wrong "!" (invert) in endstop_pin. Run QUERY_ENDSTOPS with the switch pressed and not pressed.'],
+  x_endstop_dead: ['Home X: the carriage hits the end and the motor grinds, then "No trigger on x after full movement".',
+    'Wire from the XY endstop pod to the Octopus (it moves with the cable chain). Wrong pin in endstop_pin. Microswitch broken. QUERY_ENDSTOPS never shows TRIGGERED.'],
+  y_endstop_dead: ['Home Y: "No trigger on y after full movement".',
+    'Same as X: wire, connector, pin name, switch.'],
+  z_endstop_dead: ['Home Z: the nozzle pushes down on the Z endstop pin, then "No trigger on z after full movement". (On a real printer this can bend the nozzle.)',
+    'Z endstop switch and wire. Pin name. That the nozzle really hits the pin (safe_z_home position).'],
+  probe_dead: ['QUAD_GANTRY_LEVEL or PROBE: the nozzle goes down into the bed, then "No trigger on probe after full movement".',
+    'Probe power (Omron/PL-08N needs 24V, check the protection diode/divider), signal wire, probe LED. Probe too high over the bed.'],
+  probe_stuck: ['PROBE / QGL: "Probe triggered prior to movement".',
+    'Probe LED always on: metal under the probe, wrong "!" or "^" in the probe pin, probe wired wrong.'],
+  z0_motor_dead: ['The front left Z corner does not move, the gantry tilts. G28 Z can fail with "No trigger on stepper_z after full movement". If Z homes, QUAD_GANTRY_LEVEL cannot fix the tilt and stops with a retries error.',
+    'Z0 motor wire and connector, driver, pulley grub screw on the Z drive, belt on the Z0 corner. Watch each Z corner while you run STEPPER_BUZZ STEPPER=stepper_z.'],
+  tmc_x_overtemp: ['When the motors are on: "TMC \'stepper_x\' reports error: DRV_STATUS: ... ot=1(OverTemp!)". Klipper stops.',
+    'Driver cooling: controller fan, heatsink on the TMC2209. Run current too high for the driver.'],
+  tmc_y_short: ['When the motors are on: "TMC \'stepper_y\' reports error: DRV_STATUS: ... s2ga=1(ShortToGND_A!)". Klipper stops.',
+    'Motor cable damage (cable chain, sharp edges), motor connector, motor coil to frame short. Measure coil resistance and coil to motor case.'],
+  tmc_z_uart_dead: ['Switch on, then FIRMWARE_RESTART. Klipper gets ready, but klippy.log says "TMC stepper_z failed to init". At the next G28 Klipper stops: "Unable to read tmc uart \'stepper_z\' register IFCNT".',
+    'Driver not fully seated, UART jumper missing under the driver on the Octopus, wrong uart_pin, bad driver, 12V/24V motor power missing (drivers need motor power to talk).'],
+  mcu_disconnect: ['"Lost communication with MCU \'mcu\'". Klipper stops.',
+    'USB cable Pi to Octopus, USB connector, ground loop, power to the Octopus. After you fix it: FIRMWARE_RESTART.'],
+};
+const list = document.getElementById('list'), st = document.getElementById('st');
+async function api(body) {
+  const r = await fetch('/sim/faults', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  if (!r.ok) throw new Error('simulator not answering (' + r.status + ')');
+  return r.json();
+}
+function render(d) {
+  const on = d.faults.filter((f) => f.on).length;
+  st.textContent = on ? on + ' fault(s) on' : 'No faults. The printer is OK.';
+  list.innerHTML = '';
+  for (const f of d.faults) {
+    const h = HELP[f.name] || ['', ''];
+    const el = document.createElement('div');
+    el.className = 'f' + (f.on ? ' on' : '');
+    el.innerHTML = `<div class="top"><h2></h2><button class="${f.on ? 'on' : ''}">${f.on ? 'ON - click to fix' : 'Switch on'}</button></div>
+      <div class="grid"><div><b>What you see</b><span class="a"></span></div><div><b>What to check on a real printer</b><span class="c"></span></div></div>`;
+    el.querySelector('h2').textContent = f.text;
+    el.querySelector('.a').textContent = h[0];
+    el.querySelector('.c').textContent = h[1];
+    el.querySelector('button').onclick = () => api({ name: f.name, on: !f.on }).then(render).catch(err);
+    list.appendChild(el);
+  }
+}
+function err(e) { st.textContent = 'Error: ' + e.message; }
+document.getElementById('clear').onclick = () => api({ clear: true }).then(render).catch(err);
+api().then(render).catch(err);
+setInterval(() => api().then(render).catch(err), 5000);
+</script>
+</body>
+</html>

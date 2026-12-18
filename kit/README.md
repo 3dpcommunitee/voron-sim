@@ -58,6 +58,20 @@ Open it alone at `http://localhost/camera/camera.html`. Other colors: in
 `printer_data/config/moonraker.conf`, change `stream_url` to for example
 `/camera/camera.html?toolhead=orange-blue&filament=2a62d6`.
 
+## Fault simulator (troubleshooting practice)
+
+Open **http://localhost/faults/** (or "Fault simulator" in the Mainsail side bar). Switch on a
+fault, then use the printer the normal way. Klipper is real, so you get the real Klipper error.
+Each fault says what you see and what to check on a real printer.
+
+Faults: hotend thermistor open / short / loose, bed thermistor open, hotend heater dead, bed
+heater dead, X endstop stuck, X / Y / Z endstop dead, probe dead, probe stuck, Z0 motor dead,
+TMC2209 over temperature (X), TMC2209 short to ground (Y), TMC2209 UART not answering (Z),
+USB cable unplugged.
+
+After a fault: clear it, then `FIRMWARE_RESTART`. If Klipper does not answer, use the Mainsail
+power menu > Klipper > Restart, then `FIRMWARE_RESTART`.
+
 ## Your files
 
 All data is in `kit/printer_data/` on your computer:

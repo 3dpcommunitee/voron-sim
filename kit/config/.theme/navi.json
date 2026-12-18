@@ -1,5 +1,12 @@
 [
   {
+    "title": "Fault simulator",
+    "href": "/faults/",
+    "target": "_blank",
+    "position": 85,
+    "icon": "M13,14H11V10H13M13,18H11V16H13M1,21H23L12,2L1,21Z"
+  },
+  {
     "title": "Support the community printer",
     "href": "https://3dpcommunitee.github.io/voron-sim/launch/#money",
     "target": "_blank",

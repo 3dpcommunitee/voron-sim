@@ -13,7 +13,8 @@
 #
 # Copyright (C) 2026 voron-sim contributors
 # This file may be distributed under the terms of the GNU GPLv3 license.
-import sys, os, pty, tty, time, json, zlib, math, select, argparse, random, socket
+import sys, os, pty, tty, time, json, zlib, math, select, argparse, random, socket, threading
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 # ---------------------------------------------------------------- physical machine
 MM_XY = 40. / (200 * 32)                 # rotation_distance / (full steps * microsteps)
@@ -55,6 +56,29 @@ FANS = {'PA8': 'fan', 'PE5': 'hotend_fan', 'PD12': 'controller_fan'}
 PULLUP = 4700.
 DEBUG = bool(os.environ.get('SIM_DEBUG'))
 TS_CAL30, TS_CAL110 = 943, 1210     # STM32F446 internal temperature sensor calibration
+
+
+# Faults that can be switched on to practice troubleshooting (see kit/faults/index.html).
+FAULTS = {
+    'extruder_thermistor_open': 'Hotend thermistor wire broken (open circuit)',
+    'extruder_thermistor_short': 'Hotend thermistor wires touch (short circuit)',
+    'extruder_thermistor_loose': 'Hotend thermistor loose (noisy, jumps)',
+    'bed_thermistor_open': 'Bed thermistor wire broken (open circuit)',
+    'extruder_heater_dead': 'Hotend heater cartridge dead or unplugged',
+    'bed_heater_dead': 'Bed heater dead or SSR failed open',
+    'x_endstop_stuck': 'X endstop always pressed (stuck or wired NC/NO wrong)',
+    'x_endstop_dead': 'X endstop never triggers (wire broken)',
+    'y_endstop_dead': 'Y endstop never triggers (wire broken)',
+    'z_endstop_dead': 'Z endstop pin never triggers',
+    'probe_dead': 'Probe never triggers',
+    'probe_stuck': 'Probe always triggered',
+    'z0_motor_dead': 'Z0 motor not moving (front left: wire, driver or coupler)',
+    'tmc_x_overtemp': 'stepper_x TMC2209 over temperature',
+    'tmc_y_short': 'stepper_y TMC2209 short to ground (motor wire damage)',
+    'tmc_z_uart_dead': 'stepper_z TMC2209 UART not answering (driver jumper / bad driver)',
+    'mcu_disconnect': 'USB cable from Pi to Octopus unplugged',
+}
+TMC_FAULT_UART = {'tmc_x_overtemp': 'PC4', 'tmc_y_short': 'PD11', 'tmc_z_uart_dead': 'PC6'}
 
 
 def thermistor_adc(temp_c):
@@ -141,6 +165,23 @@ class Machine:
         self.chamber = 24.0
         self.stalls = 0
         self.tmc = {}
+        self.faults = set()
+        self.replug = False
+
+    def set_fault(self, name, on):
+        if name not in FAULTS:
+            raise KeyError(name)
+        if on:
+            self.faults.add(name)
+        else:
+            if name in self.faults and name == 'mcu_disconnect':
+                self.replug = True   # cable back in: the board starts fresh (see main loop)
+            self.faults.discard(name)
+        if name in TMC_FAULT_UART:
+            drv = self.tmc.get(TMC_FAULT_UART[name])
+            if drv is not None:
+                kind = {'tmc_x_overtemp': 'ot', 'tmc_y_short': 's2g', 'tmc_z_uart_dead': 'uart'}[name]
+                drv.fault = kind if on else None
 
     def motor_enabled(self, spec):
         lvl = self.pin_level.get(spec['en'])
@@ -149,6 +190,8 @@ class Machine:
     def motor_steps(self, stepper, mcu_dir, n):
         spec = MOTORS.get(stepper.step_pin)
         if spec is None or not self.motor_enabled(spec):
+            return
+        if spec['role'] == 'z0' and 'z0_motor_dead' in self.faults:
             return
         # the direction pin that the motor really reads
         level = mcu_dir if stepper.dir_pin == spec['dir'] else int(round(self.pin_level.get(spec['dir'], 0)))
@@ -197,6 +240,10 @@ class Machine:
         if spec is None:
             return 1   # a floating input with the pull up reads high
         name, pressed = spec
+        if name + '_endstop_stuck' in self.faults or name + '_stuck' in self.faults:
+            return pressed
+        if name + '_endstop_dead' in self.faults or name + '_dead' in self.faults:
+            return 1 - pressed
         hit = False
         if name == 'x':
             hit = self.x >= X_SWITCH
@@ -217,6 +264,8 @@ class Machine:
         for pin, h in HEATERS.items():
             name = h['name']
             duty = self.pin_level.get(pin, 0)
+            if name.replace('heater_', '') + '_heater_dead' in self.faults:
+                duty = 0
             t = self.temps[name]
             loss = (h['loss'] + h['fan_loss'] * fan) * (t - self.chamber)
             self.temps[name] = t + dt * (h['watts'] * duty - loss) / h['cap']
@@ -227,6 +276,15 @@ class Machine:
     def adc_fraction(self, pin):
         for h in HEATERS.values():
             if h['sensor'] == pin:
+                f = h['name'].replace('heater_', '') + '_thermistor_'
+                if f + 'open' in self.faults:
+                    return 0.9999
+                if f + 'short' in self.faults:
+                    return 0.0
+                if f + 'loose' in self.faults:
+                    if random.random() < 0.01:
+                        return 0.999
+                    return thermistor_adc(self.temps[h['name']] + random.gauss(0, 6.0))
                 return thermistor_adc(self.temps[h['name']] + random.gauss(0, 0.05))
         if pin == 'ADC_TEMPERATURE':
             t = 36.0 + (self.chamber - 24.0) * 0.5 + random.gauss(0, 0.2)
@@ -237,11 +295,13 @@ class Machine:
         return {'x': round(self.x, 4), 'y': round(self.y, 4), 'z': [round(v, 4) for v in self.z],
                 'nozzle_z': round(self.nozzle_height(), 4), 'e': round(self.e, 3),
                 'temps': {k: round(v, 2) for k, v in self.temps.items()}, 'chamber': round(self.chamber, 2),
-                'fan': round(self.pin_level.get('PA8', 0), 3), 'stalls': self.stalls}
+                'fan': round(self.pin_level.get('PA8', 0), 3), 'stalls': self.stalls,
+                'faults': sorted(self.faults)}
 
 
 class TmcDriver:
     def __init__(self):
+        self.fault = None   # 'ot', 's2g' or 'uart'
         self.regs = {0x00: 0x00000141, 0x10: 0x00001f00, 0x6c: 0x10000053}
         self.ifcnt = 0
         self.mscnt = 8
@@ -258,7 +318,8 @@ class TmcDriver:
             return 0x21000000 | 0x40
         if reg == 0x6f:          # DRV_STATUS: cs_actual = irun, standstill
             irun = (self.regs.get(0x10, 0) >> 8) & 0x1f
-            return (irun << 16) | (1 << 31)
+            err = {'ot': 0x3, 's2g': 0x4}.get(self.fault, 0)   # otpw+ot / s2ga
+            return (irun << 16) | (1 << 31) | err
         if reg == 0x01:
             return 0
         if reg == 0x6a:
@@ -616,7 +677,7 @@ class Mcu:
     def cmd_tmcuart_send(self, oid, write, read):
         drv = self.tmc.get(self.uarts.get(oid))
         resp = b''
-        if drv is not None:
+        if drv is not None and drv.fault != 'uart':
             if len(write) >= 10:     # write: 8 bytes
                 b = tmc_decode(write, 8)
                 if b[0] & 0x0f == 0x05 and b[1] == 0 and tmc_crc8(b[:7]) == b[7] and b[2] & 0x80:
@@ -699,12 +760,60 @@ class Mcu:
             self.send('stats', count=1000, sum=int(self.freq * 0.001), sumsq=1000)
 
 
+def control_server(addr, machine, log):
+    """Small HTTP API to switch faults: GET /faults, POST /faults {"name":..,"on":true} or {"clear":true}."""
+    lock = threading.Lock()
+
+    class H(BaseHTTPRequestHandler):
+        def reply(self, code, obj):
+            body = json.dumps(obj).encode()
+            self.send_response(code)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Content-Length', str(len(body)))
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            self.wfile.write(body)
+
+        def status(self):
+            return {'faults': [{'name': k, 'text': v, 'on': k in machine.faults} for k, v in FAULTS.items()],
+                    'state': machine.state()}
+
+        def do_GET(self):
+            if self.path.rstrip('/') in ('/faults', ''):
+                return self.reply(200, self.status())
+            self.reply(404, {'error': 'not found'})
+
+        def do_POST(self):
+            try:
+                n = int(self.headers.get('Content-Length') or 0)
+                req = json.loads(self.rfile.read(n) or b'{}')
+                with lock:
+                    if req.get('clear'):
+                        for k in list(machine.faults):
+                            machine.set_fault(k, False)
+                    else:
+                        machine.set_fault(req['name'], bool(req.get('on', True)))
+                log('faults now: %s' % (', '.join(sorted(machine.faults)) or 'none'))
+                self.reply(200, self.status())
+            except (KeyError, ValueError) as e:
+                self.reply(400, {'error': 'bad request: %s' % e})
+
+        def log_message(self, *a):
+            pass
+
+    host, port = addr.rsplit(':', 1)
+    srv = ThreadingHTTPServer((host, int(port)), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    log('fault control on http://%s/faults' % addr)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--dict', required=True, help='Klipper data dictionary of the firmware (klipper.dict)')
     ap.add_argument('--link', default='/tmp/octopus_sim', help='make a symlink to the pseudo serial port here')
     ap.add_argument('--state', default='', help='host:port to serve the physical state as JSON lines (for 3D views)')
     ap.add_argument('--seed', type=int, default=None)
+    ap.add_argument('--control', default='', help='host:port for the fault control HTTP API')
     ap.add_argument('--quiet', action='store_true')
     args = ap.parse_args()
 
@@ -731,6 +840,8 @@ def main():
     log('serial port %s -> %s' % (args.link, slave_name))
     log('start: X%.1f Y%.1f, gantry corners Z %s' % (machine.x, machine.y, ' '.join('%.2f' % z for z in machine.z)))
 
+    if args.control:
+        control_server(args.control, machine, log)
     srv = None
     clients = []
     if args.state:
@@ -747,11 +858,20 @@ def main():
     while True:
         rl = [master] + ([srv] if srv else [])
         r, _, _ = select.select(rl, [], [], 0.001)
+        if machine.replug:
+            machine.replug = False
+            inbuf.clear()
+            mcu.out.clear()
+            mcu.reset()
+            machine.pin_level.clear()   # outputs back to power-on state (heaters off, motors off)
         if master in r:
             try:
                 data = os.read(master, 4096)
             except (BlockingIOError, OSError):
                 data = b''
+            if data and 'mcu_disconnect' in machine.faults:
+                data = b''              # cable unplugged: nothing arrives
+                inbuf.clear()
             if data:
                 inbuf += data
                 used = mcu.receive(inbuf)
@@ -765,6 +885,8 @@ def main():
         last = now
         machine.step_thermal(dt)
         mcu.run_until(mcu.now())
+        if mcu.out and 'mcu_disconnect' in machine.faults:
+            mcu.out.clear()
         if mcu.out:
             try:
                 n = os.write(master, mcu.out)
