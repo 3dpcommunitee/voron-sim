@@ -2,7 +2,7 @@
 // extrusions, rails, motors and panels. Colors are kept in localStorage ('voronsim.cosmetics'),
 // so the simulator (same site) uses them too. A share link keeps the colors in the URL hash.
 import { Viewer } from './viewer.js';
-import { COSMETIC_PARTS, COSMETIC_PRESETS, COSMETIC_DEFAULT, setCosmetics } from './printer-model.js';
+import { COSMETIC_PARTS, COSMETIC_PRESETS, COSMETIC_DEFAULT, COSMETIC_PRINTERS, setCosmetics, loadStillPrinter } from './printer-model.js';
 
 const KEY = 'voronsim.cosmetics';
 const $ = (id) => document.getElementById(id);
@@ -68,6 +68,7 @@ function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add(
 $('c-share').addEventListener('click', async () => {
   const h = new URLSearchParams();
   for (const [k] of COSMETIC_PARTS) h.set(k, colors[k].slice(1));
+  h.set('printer', $('c-printer').value);
   let base = location.href.split('#')[0];
   try { if (window.top !== window && window.top.location.origin === location.origin) base = new URL('cosmetics.html', location.href).href; } catch { /* other origin */ }
   const url = base + '#' + h.toString();
@@ -82,7 +83,26 @@ $('c-png').addEventListener('click', () => {
 });
 $('c-reset').addEventListener('click', () => viewer.resetCamera());
 $('c-front').addEventListener('click', front);
-const panels = () => { viewer.model.setPanels($('c-glass').checked, $('c-opaque').checked); try { localStorage.setItem('voronsim.cosmetics.panels', JSON.stringify([$('c-glass').checked, $('c-opaque').checked])); } catch { /* ignore */ } };
+// printer picker: Voron 2.4 (the simulator model) or a still model of another Voron
+let still = null;
+const panelsStill = () => { if (still) { for (const m of still.userData.glass) m.visible = $('c-glass').checked; for (const m of still.userData.panel) m.visible = $('c-opaque').checked; viewer.render(); } };
+for (const [id, p] of Object.entries(COSMETIC_PRINTERS)) { const o = document.createElement('option'); o.value = id; o.textContent = p.name; $('c-printer').append(o); }
+async function pickPrinter(id) {
+  if (still) { viewer.scene.remove(still); still = null; }
+  viewer.model.root.visible = id === 'v24';
+  if (id !== 'v24') {
+    $('c-printer').disabled = true;
+    try { still = await loadStillPrinter(id); if (still) viewer.scene.add(still); } catch (e) { toast('Could not load the model: ' + e.message); }
+    $('c-printer').disabled = false;
+    panelsStill();
+  }
+  viewer.render();
+  try { localStorage.setItem('voronsim.cosmetics.printer', id); } catch { /* ignore */ }
+}
+$('c-printer').addEventListener('change', (e) => pickPrinter(e.target.value));
+{ let id = new URLSearchParams(location.hash.slice(1)).get('printer') || ''; try { id = id || localStorage.getItem('voronsim.cosmetics.printer') || 'v24'; } catch { id = 'v24'; }
+  if (!COSMETIC_PRINTERS[id]) id = 'v24'; $('c-printer').value = id; if (id !== 'v24') pickPrinter(id); }
+const panels = () => { panelsStill(); viewer.model.setPanels($('c-glass').checked, $('c-opaque').checked); try { localStorage.setItem('voronsim.cosmetics.panels', JSON.stringify([$('c-glass').checked, $('c-opaque').checked])); } catch { /* ignore */ } };
 try { const pv = JSON.parse(localStorage.getItem('voronsim.cosmetics.panels') || 'null'); if (pv) { $('c-glass').checked = pv[0]; $('c-opaque').checked = pv[1]; } } catch { /* ignore */ }
 $('c-glass').addEventListener('change', panels);
 $('c-opaque').addEventListener('change', panels);

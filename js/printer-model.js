@@ -515,3 +515,26 @@ export class PrinterModel {
 
   setLed(hex) { this.ledMat.emissive.setHex(hex); this.ledMat.color.setHex(hex); }
 }
+
+// Other Voron printers for the Cosmetics page (still models, same color groups).
+export const COSMETIC_PRINTERS = {
+  v24: { name: 'Voron 2.4 (350)' },
+  trident: { name: 'Voron Trident (250)', file: 'trident250.vsm.gz' },
+};
+export async function loadStillPrinter(id) {
+  const p = COSMETIC_PRINTERS[id];
+  if (!p || !p.file) return null;
+  const set = await loadVsm(MODEL_URL + p.file);
+  const mats = { frame: M.frame, steel: M.rail, alu: M.alu, motor: M.motor, belt: M.belt, ptfe: M.ptfe, chain: M.chain,
+    fan: M.fan, accent: M.red, primary: M.black, thmain: M.thMain, thaccent: M.thAccent, hw: M.hw, pcb: M.pcb,
+    panel: M.panel, glass: M.glass, pei: M.bed };
+  const grp = new THREE.Group();
+  grp.userData.glass = []; grp.userData.panel = [];
+  for (const [name, geo] of Object.entries(set)) {
+    const mesh = new THREE.Mesh(geo, mats[name] || M.black);
+    if (name === 'glass') { mesh.renderOrder = 10; grp.userData.glass.push(mesh); }
+    if (name === 'panel') grp.userData.panel.push(mesh);
+    grp.add(mesh);
+  }
+  return grp;
+}
