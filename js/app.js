@@ -46,6 +46,7 @@ function showPage(name) {
   for (const p of $$('.page')) p.classList.toggle('active', p.id === 'page-' + name);
   for (const a of $$('.nav')) a.classList.toggle('active', a.dataset.page === name);
   $('sidebar').classList.remove('open');
+  place3d(name);
   if (name === 'dashboard' && viewer) viewer.resize();
   if (name === 'prepare' && prep) prep.show();
   if (name === 'preview' && preview) preview.show();
@@ -55,6 +56,24 @@ function showPage(name) {
   if (name === 'project') renderProject();
   if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
 }
+// The one 3D view (orbit + zoom) moves between the Sim dashboard and the top of the Device (Mainsail) page.
+function place3d(name) {
+  const card = $('viewer-card');
+  if (!card) return;
+  const onMs = name === 'mainsail';
+  const slot = onMs ? $('ms-3d-slot') : $('dash-3d-slot');
+  if (slot.nextElementSibling !== card && slot.firstElementChild !== card) {
+    if (onMs) slot.appendChild(card); else slot.after(card);
+  }
+  const hide = onMs && localStorage.getItem('voronsim.ms3d') === 'off';
+  card.style.display = hide ? 'none' : '';
+  $('ms-3d-toggle').textContent = hide ? 'Show 3D view' : 'Hide 3D view';
+  if (viewer && !hide) requestAnimationFrame(() => viewer.resize());
+}
+$('ms-3d-toggle').addEventListener('click', () => {
+  localStorage.setItem('voronsim.ms3d', localStorage.getItem('voronsim.ms3d') === 'off' ? 'on' : 'off');
+  place3d('mainsail');
+});
 window.addEventListener('hashchange', () => showPage(location.hash.slice(1)));
 $('menu-btn').addEventListener('click', () => $('sidebar').classList.toggle('open'));
 document.addEventListener('click', (e) => {

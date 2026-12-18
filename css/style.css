@@ -354,3 +354,9 @@ a.btn { text-decoration: none; }
 .board-row select { min-width: 240px; background: #151515; color: inherit; border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; }
 .board-changes { font-family: var(--mono); font-size: 12px; max-height: 220px; overflow: auto; margin: 6px 0; }
 .muted.small { font-size: 12px; }
+
+/* Device page: 3D view on top, Mainsail below; the page scrolls */
+#page-mainsail.active, body #page-mainsail.active { height: auto; }
+#page-mainsail .viewer-card { flex: none; }
+#page-mainsail .viewer-card .canvas { height: min(48vh, 520px); min-height: 240px; }
+#page-mainsail .ms-frame { flex: none; height: calc(100vh - var(--ob, 0px) - 90px); min-height: 480px; }
