@@ -282,6 +282,43 @@ retry_tolerance: 0.0075
 max_adjust: 10
 
 #####################################################################
+#   Mainsail needs these (the same as mainsail.cfg from KIAUH)
+#####################################################################
+
+[virtual_sdcard]
+path: ~/printer_data/gcodes
+on_error_gcode: CANCEL_PRINT
+
+[pause_resume]
+
+[display_status]
+
+[exclude_object]
+
+[gcode_macro PAUSE]
+description: Pause the print, lift the nozzle 10 mm
+rename_existing: PAUSE_BASE
+gcode:
+    PAUSE_BASE
+    G91
+    G1 Z10 F900
+    G90
+
+[gcode_macro RESUME]
+description: Resume the print
+rename_existing: RESUME_BASE
+gcode:
+    RESUME_BASE
+
+[gcode_macro CANCEL_PRINT]
+description: Cancel the print, heaters and fan off
+rename_existing: CANCEL_PRINT_BASE
+gcode:
+    TURN_OFF_HEATERS
+    M107
+    CANCEL_PRINT_BASE
+
+#####################################################################
 #   Macros
 #####################################################################
 

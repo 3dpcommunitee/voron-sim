@@ -637,6 +637,9 @@ VirtualPrinter.prototype.commands = {
     this.macroVars.get(m)[v] = parseLiteral(p.VALUE || '');
   },
   M999() {},
+  // pause_resume: the simulator pauses the playback (see app.js), so these do nothing here
+  PAUSE_BASE() {}, RESUME_BASE() {}, CANCEL_PRINT_BASE() {},
+  PAUSE() {}, RESUME() {}, CANCEL_PRINT() {},
   FIRMWARE_RESTART() { this.reset(); this.log('// Klipper state: Ready (simulated firmware restart)', 'ok'); },
   RESTART() { this.reset(); this.log('// Klipper state: Ready (simulated restart)', 'ok'); },
   STATUS() { this.log(this.shutdown ? `// Klipper state: Shutdown\n// ${this.shutdown}` : '// Klipper state: Ready', 'info'); },

@@ -20,6 +20,7 @@ but no MCU is connected.
 - `src/chelper-init-web.patch`: load the prebuilt library and use `web_free` for `free`.
 - `klippy/webrun.py` (new): starts Klipper in batch mode and returns the log and replies.
 - `klippy/webstubs/serial` (new): small stand-in for pyserial (no serial ports).
+- `src/aio_executor.py` replaces `klippy/extras/aio_executor.py` (used by virtual_sdcard): no worker thread.
 - `mcu-octopus-f446.dict`: the MCU data dictionary, made by building Klipper firmware for
   STM32F446 (BTT Octopus) with arm-none-eabi-gcc 13.2 (`out/klipper.dict`).
 

@@ -171,14 +171,14 @@ if (!process.env.NO_KLIPPER) {
     const run = (cfg, gc) => { py.globals.set('CFG', cfg); py.globals.set('GC', gc); return JSON.parse(py.runPython('import json, webrun\njson.dumps(webrun.run(CFG, GC, "/mcu.dict"))')); };
     test('real Klipper: stock config starts, homes, and stops on a move out of range', () => {
       const r = run(DEFAULT_CONFIG, 'G28\nG1 X100 Y100 Z10 F6000\nM114\nG1 X400\n');
-      assert.equal(r.state, 'ready');
+      assert.equal(r.state, 'ready', r.state_message);
       assert.ok(r.responses.includes('X:100.000 Y:100.000 Z:10.000 E:0.000'));
       assert.ok(r.responses.some((m) => m.startsWith('!! Move out of range: 400.000')));
     });
     test('real Klipper: config error has the Klipper message', () => {
       const r = run(DEFAULT_CONFIG.replace('[fan]', '[fan]\nspeed: 1'), 'M114\n');
       assert.equal(r.state, 'error');
-      assert.ok(r.state_message.includes("Option 'speed' is not valid in section 'fan'"));
+      assert.ok(r.state_message.includes("Option 'speed' is not valid in section 'fan'"), r.state_message);
     });
   } catch (e) {
     fail++; console.log('FAIL real Klipper could not start', '\n     ', e.message);

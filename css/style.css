@@ -296,3 +296,8 @@ select.wide { width: 100%; }
 .real-pre { white-space: pre-wrap; font-family: var(--mono); font-size: 12px; max-height: 320px; overflow: auto; background: #141414; padding: 8px; border-radius: 4px; }
 .real-out details { margin: 6px 0; }
 .real-out summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
+
+/* real Mainsail page */
+#page-mainsail.active { display: flex; flex-direction: column; gap: 8px; height: calc(100vh - 80px); }
+.ms-bar { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; font-size: 13px; color: var(--muted, #aaa); }
+.ms-frame { flex: 1; width: 100%; min-height: 480px; border: 1px solid #333; border-radius: 6px; background: #121212; }

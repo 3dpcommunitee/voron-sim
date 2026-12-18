@@ -34,6 +34,7 @@
   <div class="logo"><img src="favicon.svg" alt=""><span>Voron Sim</span></div>
   <nav>
     <a href="#dashboard" class="nav active" data-page="dashboard"><svg><use href="#i-dash"/></svg>Dashboard</a>
+    <a href="#mainsail" class="nav" data-page="mainsail"><svg><use href="#i-dash"/></svg>Mainsail (real)</a>
     <a href="#prepare" class="nav" data-page="prepare"><svg><use href="#i-cube"/></svg>Prepare (slicer)</a>
     <a href="#console" class="nav" data-page="console"><svg><use href="#i-console"/></svg>Console</a>
     <a href="#files" class="nav" data-page="files"><svg><use href="#i-files"/></svg>G-Code Files</a>
@@ -403,6 +404,13 @@
     </section>
 
     <!-- ================= HELP ================= -->
+    <section class="page" id="page-mainsail">
+      <div class="ms-bar">
+        <span><b>Real Mainsail</b> (v2.19.0, GPL-3.0) connected to the simulated printer. The Dashboard and Mainsail show the same printer.</span>
+        <button class="btn small" id="ms-reload">Reload Mainsail</button>
+      </div>
+      <iframe id="mainsail-frame" title="Mainsail" class="ms-frame"></iframe>
+    </section>
     <section class="page" id="page-help">
       <div class="card">
         <div class="card-head"><svg><use href="#i-help"/></svg>Help</div>

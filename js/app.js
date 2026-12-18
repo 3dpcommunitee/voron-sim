@@ -9,6 +9,7 @@ import { initPrepare } from './prepare.js';
 import { initPreview } from './preview.js';
 import { lineFeatures, segmentFeatures } from './features.js';
 import { checkWithRealKlipper } from './real-ui.js';
+import { MoonrakerSim } from './moonraker/server.js';
 
 const $ = (id) => document.getElementById(id);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
@@ -26,6 +27,7 @@ let configErrors = [];
 let files = [];
 let printJob = null; // {name, start, end, layers:[z...], lines}
 let runToken = 0;
+let lastExecError = '';
 
 // ================================================================ pages
 function showPage(name) {
@@ -36,6 +38,7 @@ function showPage(name) {
   if (name === 'dashboard' && viewer) viewer.resize();
   if (name === 'prepare' && prep) prep.show();
   if (name === 'preview' && preview) preview.show();
+  if (name === 'mainsail') { const f = $('mainsail-frame'); if (!f.src) f.src = 'mainsail/index.html'; }
   if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
 }
 window.addEventListener('hashchange', () => showPage(location.hash.slice(1)));
@@ -180,7 +183,9 @@ function restartFirmware() {
 
 // ================================================================ console
 const MAX_LOG = 600;
+const logListeners = [];
 function logLine(msg, cls) {
+  for (const fn of logListeners) { try { fn(msg, cls); } catch (e) { console.error(e); } }
   for (const el of $$('[data-log]')) {
     const div = document.createElement('div');
     if (cls) div.className = cls;
@@ -209,6 +214,7 @@ function exec(cmd, { echo = true } = {}) {
     for (const l of resolved.split('\n')) printer.runLine(l);
   } catch (e) {
     okRun = false;
+    lastExecError = e.message;
     if (e instanceof GcodeError) logLine('!! ' + e.message, 'error');
     else { logLine('!! Internal simulator error: ' + e.message, 'error'); console.error(e); }
   }
@@ -793,7 +799,7 @@ function showGcError(msg, lines, lineNo) {
   }
 }
 
-async function printFile(file) {
+async function printFile(file, { stay = false } = {}) {
   startPrinter(runCheck());
   if (!printer) { showGcError('The printer.cfg has errors, so the printer cannot print. Fix them first.'); return; }
   const token = ++runToken;
@@ -835,13 +841,107 @@ async function printFile(file) {
   } else if (error) {
     showGcError('Internal simulator error: ' + error.message); console.error(error);
   }
-  printJob = { name: file.name, start: 0, end: p.time, layers: [...layers].sort((a, b) => a - b), lineFeats: lineFeatures(lines) };
+  printJob = { id: token, name: file.name, size: file.size, start: 0, end: p.time, error: error ? error.message : null, layers: [...layers].sort((a, b) => a - b), lineFeats: lineFeatures(lines) };
   logLine(`// Printing ${file.name}. Use "Playback speed" on the Dashboard to go faster.`, 'info');
   syncView();
-  showPage('dashboard');
+  if (!stay) showPage('dashboard');
   if (viewer) { viewer.pause(); viewer.play(true); }
   refreshAll();
 }
+
+// ================================================================ print control (pause, resume, cancel)
+function jobState() {
+  if (!printJob || !printer) return null;
+  const t = viewTime();
+  const playing = viewer && viewer.playing;
+  let state;
+  if (printJob.cancelled) state = 'cancelled';
+  else if (t >= printJob.end - 1e-6) state = printJob.error ? 'error' : 'complete';
+  else state = playing ? 'printing' : 'paused';
+  const tp = Math.min(t, printJob.end);
+  const elapsed = Math.max(0, tp - printJob.start);
+  const progress = Math.max(0, Math.min(1, elapsed / Math.max(1e-6, printJob.end - printJob.start)));
+  const z = viewer && viewer.toolPos ? viewer.toolPos[2] : 0;
+  let layer = 0;
+  for (const lz of printJob.layers) { if (lz <= z + 1e-3) layer++; else break; }
+  let fil = 0;
+  if (viewer && viewer.k) { for (let k = Math.min(viewer.k, printer.segInfo.length) - 1; k >= 0; k--) if (printer.segInfo[k].fil !== undefined) { fil = printer.segInfo[k].fil; break; } }
+  return { id: printJob.id, name: printJob.name, size: printJob.size || 0, state, elapsed, progress: state === 'complete' ? 1 : progress, layer, totalLayers: printJob.layers.length, filament: fil, message: state === 'error' ? printJob.error : '' };
+}
+function pausePrint() { if (viewer && printJob) { viewer.pause(); logLine('// Print paused', 'info'); refreshAll(); } }
+function resumePrint() { if (viewer && printJob && !printJob.cancelled) { viewer.play(false); logLine('// Print resumed', 'info'); refreshAll(); } }
+// Stop the print at the time on screen. The rest of the file is dropped.
+function cancelPrint() {
+  if (!printer || !printJob) return;
+  const t = viewTime();
+  if (viewer) viewer.pause();
+  const st = stateAt(t);
+  const k = viewer ? viewer.indexAt(t) : printer.segInfo.length;
+  const pos = viewer && viewer.toolPos ? viewer.toolPos : printer.pos;
+  printer.segments.length = k * 6;
+  printer.segInfo.length = k;
+  printer.history = printer.history.filter((h) => h.t <= t);
+  printer.time = t;
+  printer.pos = [pos[0], pos[1], pos[2], printer.pos[3]];
+  printer.heaters.extruder.cur = st.e; printer.heaters.extruder.target = 0;
+  printer.heaters.heater_bed.cur = st.b; printer.heaters.heater_bed.target = 0;
+  printer.fan = 0;
+  printJob.end = t;
+  printJob.cancelled = true;
+  if (viewer) viewer.totalTime = t;
+  logLine('// Print cancelled. Heaters and fan are off.', 'info');
+  syncView();
+  refreshAll();
+}
+
+// ================================================================ Moonraker for the real Mainsail
+const moonraker = new MoonrakerSim({
+  printer: () => printer,
+  settings: () => (printer ? printer.s : null),
+  sections: () => (lastCheck ? lastCheck.sections : null),
+  configErrors: () => configErrors,
+  configText: () => text.value,
+  saveConfig: (v) => { text.value = v; runCheck(); },
+  view: () => {
+    const t = viewTime();
+    const pos = viewer && viewer.toolPos && t < printer.time - 1e-6 ? viewer.toolPos : printer.pos;
+    return { t, pos: [pos[0], pos[1], pos[2], printer.pos[3]], state: stateAt(t), playing: !!(viewer && viewer.playing), speed: printer.feed };
+  },
+  job: jobState,
+  sensorValue,
+  files: () => files,
+  addFile: (name, content) => addFile(name, content),
+  removeFile: (name) => { const f = files.find((x) => x.name === name); if (!f) return false; removeFile(f); return true; },
+  printFile: (f) => printFile(f, { stay: true }),
+  pause: pausePrint, resume: resumePrint, cancel: cancelPrint,
+  restart: () => restartFirmware(),
+  estop: () => { if (viewer) viewer.pause(); exec('M112', { echo: false }); },
+  exec: (script) => {
+    const lines = script.split('\n').map((l) => l.trim()).filter(Boolean);
+    if (lines.length === 1 && /^(FIRMWARE_RESTART|RESTART)$/i.test(lines[0])) { restartFirmware(); return { ok: true }; }
+    if (lines.length === 1 && /^(PAUSE)$/i.test(lines[0]) && jobState() && ['printing', 'paused'].includes(jobState().state)) { pausePrint(); return { ok: true }; }
+    if (lines.length === 1 && /^(RESUME)$/i.test(lines[0]) && jobState() && ['printing', 'paused'].includes(jobState().state)) { resumePrint(); return { ok: true }; }
+    if (lines.length === 1 && /^(CANCEL_PRINT)$/i.test(lines[0]) && jobState() && ['printing', 'paused'].includes(jobState().state)) { cancelPrint(); return { ok: true }; }
+    lastExecError = '';
+    const ok = exec(script, { echo: false });
+    return ok ? { ok: true } : { ok: false, error: lastExecError || 'Printer is not ready' };
+  },
+  gcodeHelp: () => {
+    const out = {};
+    if (!printer) return out;
+    for (const c of Object.keys(printer.commands)) out[c] = 'Simulated Klipper command';
+    for (const [n, m] of printer.s.macros) out[n] = m.description || 'G-Code macro';
+    return out;
+  },
+  onLog: (fn) => logListeners.push(fn),
+});
+$('ms-reload').addEventListener('click', () => { const f = $('mainsail-frame'); if (f.src) f.contentWindow.location.reload(); else showPage('mainsail'); });
+window.__moonraker = {
+  connect: (send) => moonraker.connect(send),
+  disconnect: (id) => moonraker.disconnect(id),
+  message: (id, text) => moonraker.message(id, text),
+  http: (method, url, body) => moonraker.http(method, url, body),
+};
 
 // ================================================================ real Klipper (Pyodide)
 $('cfg-real').addEventListener('click', () => checkWithRealKlipper($('cfg-real-out'), $('cfg-real'), text.value, 'G28\nM114\n', 'printer.cfg (start, then G28 and M114)'));

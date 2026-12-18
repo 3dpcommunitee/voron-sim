@@ -7,6 +7,7 @@ No install, no account, no server. Your files stay on your computer.
 
 ## What it does
 
+- **Real Mainsail** (v2.19.0, the real web app, not a copy) on the "Mainsail (real)" page. It talks to a simulated Moonraker (`js/moonraker/server.js`) that runs in the same page, so nothing goes on the network. Home, jog, heat, console, macros, upload and print, pause, cancel, print history and the printer.cfg editor work. Mainsail and the Dashboard show the same simulated printer. See mainsail/SIMULATOR.md.
 - **Dashboard** in the style of Klipper web interfaces (Mainsail-like): status, toolhead (Home all, Home X/Y/Z, QGL, jog arrows, extrude), temperatures with presets and a chart, macros as buttons, fan/speed/flow sliders, emergency stop.
 - **Prepare page (slicer)**: an OrcaSlicer-style plate. Add STL or OBJ files (or the 10 sample models), drag them on the bed, move, rotate, scale, lay flat, copy, arrange, and download the plate as one STL. Objects outside the 350 x 350 x 310 build volume turn orange. The plate is kept in this browser.
 - **Slicer (runs in your browser)**: OrcaSlicer-style basics. Cuts the plate into layers, makes walls (inner first, outer last, seam at the back), top and bottom solid layers, sparse infill (grid, lines, triangles), skirt, purge line, retraction and fan. Settings: material (PLA, PETG, ABS, ASA), temperatures, layer height, line width, wall loops, top/bottom layers, infill, speeds. The G-code goes to My G-Code Files and opens in Preview.
