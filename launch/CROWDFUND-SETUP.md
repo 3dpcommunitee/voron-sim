@@ -63,7 +63,11 @@ The launch page is at: https://3dpcommunitee.github.io/voron-sim/launch/
 >
 > The first part is already done: a free Voron 2.4 350 simulator that runs in your browser, with the real Mainsail interface and real Klipper checks. Try it: https://3dpcommunitee.github.io/voron-sim/
 >
-> Your money buys the printer kit, safety parts, cameras, the website and servers for one year, and the first months of filament and power. We will post every receipt on a public list. Money above the goal goes to the upgrade fund, and the community votes on it.
+> Safety comes first: about a quarter of the money buys fire suppression, air purification and Home Assistant monitoring, because the printer runs 24/7. The rest buys the printer kit, cameras, the website and servers for one year, and the first months of filament and power.
+>
+> What donors get: a private live stream of the full build, and after calibration and testing, donors control the printer for the first month. The simulator and the download kit stay free for everyone.
+>
+> We will post every receipt on a public list. Money above the goal goes to the upgrade fund, and the community votes on it.
 >
 > More: https://3dpcommunitee.github.io/voron-sim/launch/
 
