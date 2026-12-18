@@ -74,6 +74,16 @@ export class MoonrakerSim {
     this.conns = new Map();
     this.nextConn = 1;
     this.db = load(DB_KEY, {});
+    // Mainsail hides the webcam panel on phones by default. Show it first, so a phone user sees the
+    // printer (the camera is the 3D chamber view). Done once; the user can hide it again in Mainsail.
+    if (!load('voronsim.camMobile', 0)) {
+      const ms = this.db.mainsail = this.db.mainsail || {};
+      const dash = ms.dashboard = ms.dashboard || {};
+      const def = ['webcam', 'toolhead-control', 'extruder-control', 'macros', 'machine-settings', 'miscellaneous', 'temperature', 'miniconsole'];
+      let lay = Array.isArray(dash.mobileLayout) ? dash.mobileLayout.filter(e => e.name !== 'webcam') : def.slice(1).map(name => ({ name, visible: name !== 'miniconsole' }));
+      dash.mobileLayout = [{ name: 'webcam', visible: true }, ...lay];
+      save('voronsim.camMobile', 1); save(DB_KEY, this.db);
+    }
     this.history = load(HIST_KEY, { jobs: [], next: 1 });
     this.store = [];
     this.temps = {};
