@@ -6,6 +6,7 @@
 // the X beam moves in Y on the gantry, and the toolhead moves in X on the X beam.
 import * as THREE from '../vendor/three.bundle.min.js';
 import { loadVsm } from './model-loader.js';
+import { AddOns } from './addons.js';
 
 const MODEL_URL = new URL('../models/', import.meta.url).href;
 
@@ -84,7 +85,11 @@ export const COSMETIC_PRESETS = {
 export const COSMETIC_DEFAULT = COSMETIC_PRESETS['Voron black / red'];
 const COS_MATS = { primary: [M.black], accent: [M.red], thMain: [M.thMain], thAccent: [M.thAccent], frame: [M.frame, M.frameEdge], rail: [M.rail], motor: [M.motor], panel: [M.panel] };
 // Set the colors (missing keys keep their color). Shared by all printer models on the page.
+const MODELS = new Set(); // live printer models: the add-ons follow setCosmetics too
+let lastCos = null;
 export function setCosmetics(c) {
+  if (c) lastCos = c;
+  for (const m of MODELS) if (m.root.parent) m.addons.apply(c); else MODELS.delete(m);
   for (const [k, mats] of Object.entries(COS_MATS)) {
     if (!c || !/^#[0-9a-f]{6}$/i.test(c[k] || '')) continue;
     for (const m of mats) m.color.set(c[k]);
@@ -176,8 +181,14 @@ export class PrinterModel {
     this.thMain = M.thMain; // toolhead print colors (main / accent), see setCosmetics
     this.thAccent = M.thAccent;
     this.cad = false;
+    this.M = M; // materials, for the add-ons
+    this.SB_ACCENT = new Set(SB_PIECES.filter((p) => p[2] === 'accent').map((p) => p[0]));
+    this.addons = new AddOns(this);
     this.build();
-    this.loadCad();
+    this.cadReady = this.loadCad();
+    MODELS.add(this);
+    // the add-ons saved on the Cosmetics page (once the model is in a scene)
+    setTimeout(() => { if (lastCos && this.root.parent) this.addons.apply(lastCos); }, 0);
   }
 
   // Replace the basic-shape toolhead and bed plate with the real Voron meshes.
@@ -191,7 +202,12 @@ export class PrinterModel {
         ptfe: M.ptfe, led: this.ledMat,
       };
       const th = new THREE.Group();
-      for (const [name, geo] of Object.entries(sb)) th.add(new THREE.Mesh(geo, name.startsWith('p:') ? (M.sb[name.slice(2)] || this.thMain) : (mats[name] || M.black)));
+      for (const [name, geo] of Object.entries(sb)) {
+        const mesh = new THREE.Mesh(geo, name.startsWith('p:') ? (M.sb[name.slice(2)] || this.thMain) : (mats[name] || M.black));
+        if (name.startsWith('p:')) mesh.userData.piece = name.slice(2);
+        th.add(mesh);
+      }
+      this.sbSet = sb; this.sbGroup = th;
       this.toolheadSimple.visible = false;
       this.toolhead.add(th);
       const plate = new THREE.Mesh(bed.bed, M.bed);
