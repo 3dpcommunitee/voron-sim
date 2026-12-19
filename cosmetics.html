@@ -21,7 +21,17 @@
   button.primary { background: var(--pri); border-color: var(--pri); color: #fff; }
   select { width: 100%; margin-bottom: 12px; }
   .part { display: grid; grid-template-columns: 44px 1fr; gap: 2px 10px; padding: 8px 0; border-top: 1px solid var(--line); align-items: center; }
-  .part input[type=color] { grid-row: span 2; width: 44px; height: 36px; border: 1px solid #444; border-radius: 4px; padding: 0; background: none; cursor: pointer; }
+  .part .sw { grid-row: span 3; align-self: start; width: 44px; height: 40px; border: 1px solid #555; border-radius: 4px; padding: 0; cursor: pointer;
+    font-weight: 700; font-size: 15px; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+  .part .sw:hover { outline: 2px solid #fff; }
+  .part .sw.linked { border: 2px dashed #fff; }
+  .links { display: flex; gap: 5px; align-items: center; font-size: 11.5px; color: var(--muted); }
+  .links button { --dc: #888; width: 30px; padding: 2px 0; font-size: 12px; border: 1px solid #444; background: #2a2b2e;
+    box-shadow: inset 0 -4px 0 var(--dc); }
+  .links button.on { border-color: #fff; background: #3d3f44; color: #fff; font-weight: 700; }
+  #c-defs { background: #191a1c; border: 1px solid var(--line); border-radius: 6px; padding: 0 10px; margin: 0 0 10px; }
+  #c-defs .part:first-child { border-top: 0; }
+  .sec { font-size: 12px; font-weight: 500; color: var(--muted); margin: 10px 0 4px; text-transform: uppercase; letter-spacing: .04em; }
   .part b { font-weight: 500; }
   .part small { color: var(--muted); font-size: 11.5px; }
   .part code { font-size: 11px; color: #bbb; margin-left: 6px; }
@@ -42,6 +52,8 @@
     aside { border-left: 0; border-top: 1px solid var(--line); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
   }
   [hidden] { display: none !important; }
+  /* Windows high contrast (forced colors): color boxes and the 3D view keep their real colors */
+  .part .sw, .links button, #view, #view canvas { forced-color-adjust: none; }
   #c-sb-parts { border-left: 3px solid var(--line); padding-left: 8px; margin: 4px 0 10px; }
 </style>
 </head>
@@ -55,13 +67,16 @@
   </div>
   <aside>
     <h1>Cosmetics</h1>
-    <p class="muted">Pick your printer and its colors. The printer does not move here. Drag to turn it, scroll to zoom.</p>
+    <p class="muted">Pick your printer and its colors. Click a color box to change it. Tick Default 1, 2 or 3 on a part: when you change that default, all its parts change. Drag the printer to turn it, scroll to zoom.</p>
     <select id="c-printer" aria-label="Printer"></select>
     <select id="c-preset" aria-label="Color presets"><option value="">Presets…</option></select>
+    <div class="sec">Default colors</div>
+    <div id="c-defs"></div>
     <label class="chk"><input type="checkbox" id="c-glass" checked> Clear panels and doors</label>
     <label class="chk"><input type="checkbox" id="c-opaque" checked> Back and side panels (opaque)</label>
     <label class="chk" id="c-split-row"><input type="checkbox" id="c-split"> Split toolhead: a color for each piece</label>
     <div id="c-sb-parts" hidden></div>
+    <div class="sec">Parts</div>
     <div id="c-parts"></div>
     <div class="acts">
       <button class="primary" id="c-share">Copy share link</button>
@@ -72,7 +87,7 @@
   </aside>
 </div>
 <div id="toast"></div>
-<script type="importmap" id="vmap">{"imports":{"./js/app.js":"./js/app.js?v=602aba0f5f","./js/boards-data.js":"./js/boards-data.js?v=33775a4863","./js/boards.js":"./js/boards.js?v=d38d2454d2","./js/camera.js":"./js/camera.js?v=bea494f8e3","./js/commands.js":"./js/commands.js?v=3fd12f1a72","./js/config.js":"./js/config.js?v=b5e3d12e20","./js/cosmetics.js":"./js/cosmetics.js?v=eeb23dee62","./js/default-config.js":"./js/default-config.js?v=9b66b2a928","./js/errors.js":"./js/errors.js?v=fa2f0feb80","./js/features.js":"./js/features.js?v=6d59026688","./js/klipper-real.js":"./js/klipper-real.js?v=d4ea603d2f","./js/klipper-worker.js":"./js/klipper-worker.js?v=25aaf2ba34","./js/mesh-io.js":"./js/mesh-io.js?v=6deeb065e3","./js/model-loader.js":"./js/model-loader.js?v=3c6bf25239","./js/moonraker/server.js":"./js/moonraker/server.js?v=3e3f6687db","./js/moonraker/shim.js":"./js/moonraker/shim.js?v=53bd237b73","./js/orca/orca-data.js":"./js/orca/orca-data.js?v=0af538985c","./js/orca/orca-ui.js":"./js/orca/orca-ui.js?v=d906c43b74","./js/orca/sidebar.js":"./js/orca/sidebar.js?v=0fa00e6c51","./js/orca/state.js":"./js/orca/state.js?v=94c42a1b80","./js/prepare.js":"./js/prepare.js?v=1086374e4a","./js/preview.js":"./js/preview.js?v=136a5ca077","./js/printer-model.js":"./js/printer-model.js?v=c95bba8827","./js/printer.js":"./js/printer.js?v=048d9a14de","./js/real-ui.js":"./js/real-ui.js?v=32b7afd400","./js/sample-gcode.js":"./js/sample-gcode.js?v=548f033e74","./js/slicer/settings.js":"./js/slicer/settings.js?v=22fc7ac7d3","./js/slicer/slicer.js":"./js/slicer/slicer.js?v=b02c0a010a","./js/slicer/worker.js":"./js/slicer/worker.js?v=948fb8eea5","./js/template.js":"./js/template.js?v=53e50784cd","./js/viewer.js":"./js/viewer.js?v=87b79296f5","./vendor/three.bundle.min.js":"./vendor/three.bundle.min.js?v=808d9bba0d"}}</script>
-<script type="module" src="js/cosmetics.js?v=eeb23dee62"></script>
+<script type="importmap" id="vmap">{"imports":{"./js/app.js":"./js/app.js?v=911eeec82e","./js/boards-data.js":"./js/boards-data.js?v=33775a4863","./js/boards.js":"./js/boards.js?v=d38d2454d2","./js/camera.js":"./js/camera.js?v=bea494f8e3","./js/color-picker.js":"./js/color-picker.js?v=f9d5c2ea99","./js/commands.js":"./js/commands.js?v=3fd12f1a72","./js/config.js":"./js/config.js?v=b5e3d12e20","./js/cosmetics.js":"./js/cosmetics.js?v=b076a28c99","./js/default-config.js":"./js/default-config.js?v=9b66b2a928","./js/errors.js":"./js/errors.js?v=fa2f0feb80","./js/features.js":"./js/features.js?v=6d59026688","./js/klipper-real.js":"./js/klipper-real.js?v=d4ea603d2f","./js/klipper-worker.js":"./js/klipper-worker.js?v=25aaf2ba34","./js/mesh-io.js":"./js/mesh-io.js?v=6deeb065e3","./js/model-loader.js":"./js/model-loader.js?v=3c6bf25239","./js/moonraker/server.js":"./js/moonraker/server.js?v=3e3f6687db","./js/moonraker/shim.js":"./js/moonraker/shim.js?v=53bd237b73","./js/orca/orca-data.js":"./js/orca/orca-data.js?v=0af538985c","./js/orca/orca-ui.js":"./js/orca/orca-ui.js?v=d906c43b74","./js/orca/sidebar.js":"./js/orca/sidebar.js?v=0fa00e6c51","./js/orca/state.js":"./js/orca/state.js?v=94c42a1b80","./js/prepare.js":"./js/prepare.js?v=1086374e4a","./js/preview.js":"./js/preview.js?v=136a5ca077","./js/printer-model.js":"./js/printer-model.js?v=c95bba8827","./js/printer.js":"./js/printer.js?v=048d9a14de","./js/real-ui.js":"./js/real-ui.js?v=32b7afd400","./js/sample-gcode.js":"./js/sample-gcode.js?v=548f033e74","./js/slicer/settings.js":"./js/slicer/settings.js?v=22fc7ac7d3","./js/slicer/slicer.js":"./js/slicer/slicer.js?v=b02c0a010a","./js/slicer/worker.js":"./js/slicer/worker.js?v=948fb8eea5","./js/template.js":"./js/template.js?v=53e50784cd","./js/viewer.js":"./js/viewer.js?v=87b79296f5","./vendor/three.bundle.min.js":"./vendor/three.bundle.min.js?v=808d9bba0d"}}</script>
+<script type="module" src="js/cosmetics.js?v=b076a28c99"></script>
 </body>
 </html>
