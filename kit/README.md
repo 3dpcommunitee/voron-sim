@@ -52,7 +52,10 @@ heat the bed, or upload a G-code file and print it.
 ## Chamber camera
 
 The Mainsail dashboard has a **Webcam** panel. It shows a simulated chamber camera: a wide
-view from the front of the bed, with a time stamp, like a real camera on the front frame.
+view from the top front left corner of the frame, with a time stamp, like a real chamber camera.
+To move it, click **Move camera** (top right of the camera picture). Pick a corner (top left,
+top right, bottom left, bottom right, or the old front middle place), then fine adjust height,
+closer/farther, turn, tilt and lens angle. The setting is saved in your browser.
 It follows the real toolhead position and draws what is printed so far.
 Open it alone at `http://localhost/camera/camera.html`. Other colors: in
 `printer_data/config/moonraker.conf`, change `stream_url` to for example

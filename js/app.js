@@ -4,7 +4,7 @@ import { BOARDS, swapBoard, detectBoard } from './boards.js';
 import { checkConfig, printerSettings } from './config.js';
 import { VirtualPrinter, GcodeError } from './printer.js';
 import { makeTestCube, LESSONS } from './sample-gcode.js';
-import { Viewer } from './viewer.js';
+import { Viewer, CAM_PLACES, CAM_DEFAULT, CAM_LIMITS, saveCamOpts } from './viewer.js';
 import { COMMANDS, resolveAlias, macroLabel } from './commands.js';
 import { initPrepare } from './prepare.js';
 import { initPreview } from './preview.js';
@@ -460,7 +460,13 @@ function applyCosmetics() {
 }
 window.addEventListener('storage', (e) => { if (e.key === 'voronsim.cosmetics') applyCosmetics(); });
 // Chamber camera for the Mainsail webcam (camera.html in an iframe asks for it)
-window.__voronCamera = { attach: (canvas) => viewer.attachCamera(canvas) };
+// and for its "Move camera" panel (place of the camera, saved in this browser)
+window.__voronCamera = {
+  attach: (canvas) => viewer.attachCamera(canvas),
+  places: CAM_PLACES, defaults: CAM_DEFAULT, limits: CAM_LIMITS,
+  getOpts: () => ({ ...viewer.camOpts }),
+  setOpts: (o) => { const n = saveCamOpts(o); viewer.setCamOpts(n); return n; },
+};
 $('v-focus').addEventListener('click', focusPrint);
 
 function focusPrint() {
