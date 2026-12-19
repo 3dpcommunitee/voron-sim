@@ -1,4 +1,5 @@
-# Build the Voron 2.4 350 frame / gantry / X beam meshes from the Voron 2.4 (250 size) STEP
+# Usage: build_frame350.py <dir with mesh.npz/json> <out dir> [250|300|350]
+# Build the Voron 2.4 350 (or 250 / 300) frame / gantry / X beam meshes from the Voron 2.4 (250 size) STEP
 # meshes (mesh.npz + mesh.json from ocp_mesh.py). The 250 model is stretched to 350:
 # +100 mm on X and Y (split at the bed centre 127) and +100 mm on Z for the static frame
 # (split at z 120). Long parts (extrusions, rails, belts, panels) are stretched vertex by
@@ -9,14 +10,15 @@ import numpy as np
 import trimesh
 
 src = sys.argv[1]; outdir = sys.argv[2]
+SIZE = int(sys.argv[3]) if len(sys.argv) > 3 else 350   # 250, 300 or 350
 data = np.load(src + '/mesh.npz')
 info = {x['tag']: x for x in json.load(open(src + '/mesh.json'))}
 
-SPLIT_XY = 127.0; SPLIT_Z = 120.0; GROW = 100.0
+SPLIT_XY = 127.0; SPLIT_Z = 120.0; GROW = float(SIZE - 250)
 BEAM_Y = 183.0; BEAM_Z = 77.9      # X beam centre in the CAD
 OFF = -2.0                          # CAD bed (0..254) -> printer coordinates
 
-SKIP = [r'/Controllers \(1\):1/(Spider|S6|SKR|GTR|Duet)', r'/Skirt:.*/(250|300)( \(\d+\))?:1$',
+SKIP = [r'/Controllers \(1\):1/(Spider|S6|SKR|GTR|Duet)', r'/Skirt:.*/(' + '|'.join(str(x) for x in (250, 300, 350) if x != SIZE) + r')( \(\d+\))?:1$',
         r'IGUS Z Chain', r'/Bottom Panel:', r'Mini12864 Assembly', r'PTFE Guide Tube', r'/X Carriage:',
         r'/X_Cable_Chain:', r'/Y Cable Chain:']   # cable chains: made at run time so they move (makeChains)
 
@@ -73,6 +75,13 @@ def asm_box(n):
             return ab
     return None
 
+def grow_half(v, a, lo, hi, right, grow):
+    # a wide panel on one side of the cut (front door): it gets wider by grow/2 to the middle,
+    # so the two doors meet again (no gap in the middle)
+    k = (hi[a] - lo[a] + grow / 2) / (hi[a] - lo[a])
+    if right: v[:, a] = hi[a] + grow - (hi[a] - v[:, a]) * k
+    else: v[:, a] = lo[a] + (v[:, a] - lo[a]) * k
+
 def place(n, v):
     lo, hi = v.min(0), v.max(0); c = (lo + hi) / 2; ext = hi - lo
     ab = asm_box(n)
@@ -90,6 +99,7 @@ def place(n, v):
         if lo[a] + 30 < split < hi[a] - 30:
             if long_part or ext[a] > 200: v = stretch(v, a, split)
             else: v[:, a] += GROW / 2
+        elif material(n) in ('glass', 'panel') and ext[a] > 100 and GROW: grow_half(v, a, lo, hi, c[a] > split, GROW)
         elif c[a] > split: v[:, a] += GROW
     # to printer / group coordinates
     v[:, 0] += OFF
@@ -142,6 +152,6 @@ for g, mats in buckets.items():
         while len(buf) % 4: buf += b'\0'
         total += len(F)
         print(g, mname, 'parts', len(parts), 'tris', len(F), 'bbox', np.round(mn), np.round(mx))
-    out = f'{outdir}/printer_{g}.vsm.gz'
+    out = f'{outdir}/printer_{g}.vsm.gz' if SIZE == 350 else f'{outdir}/printer{SIZE}_{g}.vsm.gz'
     open(out, 'wb').write(gzip.compress(bytes(buf), 9))
     print(g, 'total tris', total, 'raw', len(buf))

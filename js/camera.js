@@ -150,6 +150,13 @@ async function standalone() {
   const apply = (st) => {
     if (st.motion_report && st.motion_report.live_position && !phys) live = st.motion_report.live_position;
     if (st.virtual_sdcard && 'file_position' in st.virtual_sdcard) pos = st.virtual_sdcard.file_position;
+    // printer size from printer.cfg (Voron 2.4 250 / 300 / 350): build the model at that size
+    const ax = st.toolhead && st.toolhead.axis_maximum;
+    if (ax && [ax[0], ax[1], ax[2]].join() !== viewer.size.join()) {
+      viewer.configure({ max: [ax[0], ax[1], ax[2]], endstop: [ax[0], ax[1], -0.5], safeZHome: [ax[0] - 117, ax[1]] });
+      if (!params.get('toolhead')) { try { const c = JSON.parse(localStorage.getItem('voronsim.cosmetics') || 'null'); if (c) viewer.model.setCosmetics(c); } catch { /* ignore */ } }
+      else viewer.model.setToolheadColors(params.get('toolhead'));
+    }
     if (st.print_stats) {
       if ('state' in st.print_stats) state = st.print_stats.state;
       if ('filename' in st.print_stats && st.print_stats.filename !== file) { file = st.print_stats.filename; loadFile(file); }
@@ -161,7 +168,7 @@ async function standalone() {
     ws.onopen = () => {
       msg.textContent = '';
       ws.send(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'printer.objects.subscribe', params: { objects: {
-        motion_report: ['live_position'], virtual_sdcard: ['file_position'], print_stats: ['filename', 'state'] } } }));
+        motion_report: ['live_position'], toolhead: ['axis_maximum'], virtual_sdcard: ['file_position'], print_stats: ['filename', 'state'] } } }));
     };
     ws.onmessage = (ev) => {
       const m = JSON.parse(ev.data);

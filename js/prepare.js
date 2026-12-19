@@ -686,6 +686,16 @@ export function initPrepare({ size, log, onSliced, openFiles }) {
       plate.resize();
     },
     // printer.cfg changed: the plate keeps the size of the printer preset (like Orca); the sidebar warns if they differ
-    setBedSize: (s) => { cfgSize = s.slice(); side.refresh(); },
+    // When the simulated printer changes size (Machine page: 250 / 300 / 350), pick the matching Orca printer preset.
+    setBedSize: (s) => {
+      const changed = Math.round(s[0]) !== Math.round(cfgSize[0]) || Math.round(s[1]) !== Math.round(cfgSize[1]);
+      cfgSize = s.slice();
+      if (changed) {
+        const nozzle = conf.get('printer', 'nozzle_diameter');
+        const name = `Voron 2.4 ${Math.round(s[0])} ${nozzle} nozzle`;
+        if (conf.exists('printer', name) && conf.sel.printer !== name) { conf.select('printer', name); return; }
+      }
+      side.refresh();
+    },
   };
 }

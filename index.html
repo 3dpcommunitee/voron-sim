@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-btfEY4/WZwaFo29l4Pp4fp3yNmVYXI3ce7q1G+PzT2M='; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YXuYsBjCOPaSc+82SXvrQQt9WFKyz5Dt1PwmlASfB2Q='; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="description" content="Free browser simulator of a stock Voron 2.4 350 running Klipper. Edit printer.cfg, see errors, run G-code, and watch the printer move in 3D.">
 <meta name="theme-color" content="#121212">
 <title>Voron 2.4 350 Simulator</title>
@@ -460,7 +460,7 @@
         </div>
       </div>
       <div class="card gap-top">
-        <div class="card-head"><svg><use href="#i-cube"/></svg>Sample prints<span class="spacer"></span><span class="muted">Sliced for a stock Voron 2.4 350, 0.4 mm nozzle, ABS</span></div>
+        <div class="card-head"><svg><use href="#i-cube"/></svg>Sample prints<span class="spacer"></span><span class="muted">Sliced for a stock Voron 2.4 (fit 250, 300 and 350), 0.4 mm nozzle, ABS</span></div>
         <div class="card-body">
           <div class="filter" id="sample-filter">
             <button class="chipbtn on" data-cat="all">All</button>
@@ -475,6 +475,19 @@
 
     <!-- ================= MACHINE (config) ================= -->
     <section class="page" id="page-machine">
+      <div class="card board-card">
+        <div class="card-head"><svg><use href="#i-machine"/></svg>Printer size<span class="spacer"></span>
+          <span class="muted" id="size-now"></span>
+        </div>
+        <div class="card-body">
+          <div class="board-row">
+            <select id="size-pick" aria-label="Printer size"></select>
+            <button class="btn primary" id="size-set">Set size</button>
+          </div>
+          <details id="size-changes-box" hidden><summary id="size-changes-sum"></summary><ul class="board-changes" id="size-changes"></ul></details>
+          <p class="muted small">Stock Voron 2.4 sizes: 250, 300 or 350 mm (Z travel 210, 260 or 310 mm). Only the size values in printer.cfg change: X/Y/Z limits, Z endstop place, gantry corners, leveling points and the brush. Values from the official Voron config.</p>
+        </div>
+      </div>
       <div class="card board-card">
         <div class="card-head"><svg><use href="#i-machine"/></svg>Electronics (board swap)<span class="spacer"></span>
           <span class="muted" id="board-now"></span>
@@ -498,7 +511,7 @@
           <div class="toolbar">
             <button id="cfg-restart" class="btn primary" title="Load this config into the virtual printer (like SAVE &amp; RESTART in Mainsail)">Save &amp; restart</button>
             <button id="cfg-real" class="btn" title="Start the real Klipper host software (in your browser) with this printer.cfg">Check with real Klipper</button>
-            <button id="cfg-reset" class="btn" title="Put back the stock Voron 2.4 350 config">Stock config</button>
+            <button id="cfg-reset" class="btn" title="Put back the stock Voron 2.4 config (same size as now)">Stock config</button>
             <label class="btn filebtn">Open file<input type="file" id="cfg-open" accept=".cfg,.txt,text/plain"></label>
             <button id="cfg-download" class="btn">Download printer.cfg</button>
           </div>
@@ -554,7 +567,7 @@
 <datalist id="cmd-list"></datalist>
 <div class="dropzone" id="dropzone" hidden><div>Drop G-code to upload it to the printer, or STL / OBJ to put it on the plate</div></div>
 <script src="js/errors.js"></script>
-<script type="importmap" id="vmap">{"imports":{"./js/app.js":"./js/app.js?v=fa7cb7efd6","./js/boards-data.js":"./js/boards-data.js?v=33775a4863","./js/boards.js":"./js/boards.js?v=d38d2454d2","./js/camera.js":"./js/camera.js?v=0bd207ea86","./js/color-picker.js":"./js/color-picker.js?v=f9d5c2ea99","./js/commands.js":"./js/commands.js?v=3fd12f1a72","./js/config.js":"./js/config.js?v=b5e3d12e20","./js/cosmetics.js":"./js/cosmetics.js?v=b076a28c99","./js/default-config.js":"./js/default-config.js?v=9b66b2a928","./js/errors.js":"./js/errors.js?v=fa2f0feb80","./js/features.js":"./js/features.js?v=6d59026688","./js/klipper-real.js":"./js/klipper-real.js?v=d4ea603d2f","./js/klipper-worker.js":"./js/klipper-worker.js?v=25aaf2ba34","./js/mesh-io.js":"./js/mesh-io.js?v=6deeb065e3","./js/model-loader.js":"./js/model-loader.js?v=3c6bf25239","./js/moonraker/server.js":"./js/moonraker/server.js?v=3e3f6687db","./js/moonraker/shim.js":"./js/moonraker/shim.js?v=53bd237b73","./js/orca/orca-data.js":"./js/orca/orca-data.js?v=0af538985c","./js/orca/orca-ui.js":"./js/orca/orca-ui.js?v=d906c43b74","./js/orca/sidebar.js":"./js/orca/sidebar.js?v=0fa00e6c51","./js/orca/state.js":"./js/orca/state.js?v=94c42a1b80","./js/prepare.js":"./js/prepare.js?v=1086374e4a","./js/preview.js":"./js/preview.js?v=136a5ca077","./js/printer-model.js":"./js/printer-model.js?v=c95bba8827","./js/printer.js":"./js/printer.js?v=048d9a14de","./js/real-ui.js":"./js/real-ui.js?v=32b7afd400","./js/sample-gcode.js":"./js/sample-gcode.js?v=548f033e74","./js/slicer/settings.js":"./js/slicer/settings.js?v=22fc7ac7d3","./js/slicer/slicer.js":"./js/slicer/slicer.js?v=b02c0a010a","./js/slicer/worker.js":"./js/slicer/worker.js?v=948fb8eea5","./js/template.js":"./js/template.js?v=53e50784cd","./js/viewer.js":"./js/viewer.js?v=099044aae4","./vendor/three.bundle.min.js":"./vendor/three.bundle.min.js?v=808d9bba0d"}}</script>
-<script type="module" src="js/app.js?v=fa7cb7efd6"></script>
+<script type="importmap" id="vmap">{"imports":{"./js/app.js":"./js/app.js?v=e848c5444b","./js/boards-data.js":"./js/boards-data.js?v=33775a4863","./js/boards.js":"./js/boards.js?v=d38d2454d2","./js/camera.js":"./js/camera.js?v=3f7a074ba9","./js/color-picker.js":"./js/color-picker.js?v=f9d5c2ea99","./js/commands.js":"./js/commands.js?v=3fd12f1a72","./js/config.js":"./js/config.js?v=b2f3bd9a26","./js/cosmetics.js":"./js/cosmetics.js?v=d855c75ab7","./js/default-config.js":"./js/default-config.js?v=9b66b2a928","./js/errors.js":"./js/errors.js?v=fa2f0feb80","./js/features.js":"./js/features.js?v=6d59026688","./js/klipper-real.js":"./js/klipper-real.js?v=d4ea603d2f","./js/klipper-worker.js":"./js/klipper-worker.js?v=25aaf2ba34","./js/mesh-io.js":"./js/mesh-io.js?v=6deeb065e3","./js/model-loader.js":"./js/model-loader.js?v=3c6bf25239","./js/moonraker/server.js":"./js/moonraker/server.js?v=3e3f6687db","./js/moonraker/shim.js":"./js/moonraker/shim.js?v=53bd237b73","./js/orca/orca-data.js":"./js/orca/orca-data.js?v=0af538985c","./js/orca/orca-ui.js":"./js/orca/orca-ui.js?v=d906c43b74","./js/orca/sidebar.js":"./js/orca/sidebar.js?v=0fa00e6c51","./js/orca/state.js":"./js/orca/state.js?v=94c42a1b80","./js/prepare.js":"./js/prepare.js?v=48820fbcb2","./js/preview.js":"./js/preview.js?v=136a5ca077","./js/printer-model.js":"./js/printer-model.js?v=49f0329e8f","./js/printer.js":"./js/printer.js?v=048d9a14de","./js/real-ui.js":"./js/real-ui.js?v=32b7afd400","./js/sample-gcode.js":"./js/sample-gcode.js?v=548f033e74","./js/sizes.js":"./js/sizes.js?v=f3a93fbf6b","./js/slicer/settings.js":"./js/slicer/settings.js?v=22fc7ac7d3","./js/slicer/slicer.js":"./js/slicer/slicer.js?v=b02c0a010a","./js/slicer/worker.js":"./js/slicer/worker.js?v=948fb8eea5","./js/template.js":"./js/template.js?v=53e50784cd","./js/viewer.js":"./js/viewer.js?v=099044aae4","./vendor/three.bundle.min.js":"./vendor/three.bundle.min.js?v=808d9bba0d"}}</script>
+<script type="module" src="js/app.js?v=e848c5444b"></script>
 </body>
 </html>

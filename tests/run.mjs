@@ -1,6 +1,8 @@
 // Simple tests. Run with: node tests/run.mjs
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { DEFAULT_CONFIG } from '../js/default-config.js';
+import { setV24Size, v24Values, PRINTERS } from '../js/sizes.js';
 import { checkConfig, printerSettings } from '../js/config.js';
 import { VirtualPrinter } from '../js/printer.js';
 import { makeTestCube, LESSONS } from '../js/sample-gcode.js';
@@ -20,6 +22,35 @@ const newPrinter = (cfg = DEFAULT_CONFIG) => new VirtualPrinter(printerSettings(
 test('stock config has no errors and no warnings', () => {
   const p = checkConfig(DEFAULT_CONFIG).problems.filter((x) => x.severity !== 'info');
   assert.deepEqual(p, []);
+});
+test('printer sizes 250 / 300 / 350: stock values, no errors or warnings, size back again', () => {
+  for (const n of [250, 300, 350]) {
+    const r = setV24Size(DEFAULT_CONFIG, n);
+    assert.equal(r.changes.length, 9);
+    const c = checkConfig(r.text);
+    assert.deepEqual(c.problems.filter((x) => x.severity !== 'info').map((x) => x.message), []);
+    assert.ok(!c.problems.some((x) => /gantry_corners|position_max/.test(x.message)), 'no size notes');
+    const s = printerSettings(c.sections);
+    assert.deepEqual(s.max, [n, n, PRINTERS.v24.z[n]]);
+    assert.deepEqual(s.safeZHome, v24Values(n).zPin);
+    const pr = new VirtualPrinter(s, { log: () => {} });
+    pr.runLine('G28');
+    assert.deepEqual(pr.pos.slice(0, 3), [n - 117, n, 10]);
+    pr.runLine(`G1 X${n} Y${n} F6000`);
+    assert.throws(() => pr.runLine(`G1 X${n + 1} F6000`), /Move out of range/);
+    pr.runLine('QUAD_GANTRY_LEVEL');
+    assert.ok(r.text.startsWith('# Voron 2.4 ' + n));
+  }
+  assert.equal(setV24Size(setV24Size(DEFAULT_CONFIG, 250).text, 350).text, DEFAULT_CONFIG);
+  assert.ok(setV24Size(DEFAULT_CONFIG, 250).text.includes('gantry_corners:\n   -60,-10\n   310,320\npoints:\n   50,25\n   50,175\n   200,175\n   200,25'));
+});
+test('kit size configs are the kit printer.cfg at each size (tools: node tests/run.mjs --write-kit-sizes)', () => {
+  const kit = fs.readFileSync(new URL('../kit/config/printer.cfg', import.meta.url), 'utf8');
+  for (const n of [250, 300, 350]) {
+    const f = new URL(`../kit/config/sizes/printer-${n}.cfg`, import.meta.url);
+    if (process.argv.includes('--write-kit-sizes')) fs.writeFileSync(f, setV24Size(kit, n).text);
+    assert.equal(fs.readFileSync(f, 'utf8'), setV24Size(kit, n).text, `kit/config/sizes/printer-${n}.cfg is old`);
+  }
 });
 test('position_endstop out of range', () => {
   const e = errorsOf(DEFAULT_CONFIG.replace('position_endstop: 350\nposition_max: 350', 'position_endstop: 360\nposition_max: 350'));

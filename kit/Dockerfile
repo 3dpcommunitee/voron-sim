@@ -58,7 +58,7 @@ COPY vendor/three.bundle.min.js /home/pi/camera/vendor/three.bundle.min.js
 COPY models/ /home/pi/camera/models/
 # remove Windows line endings (in case git changed them), then permissions
 RUN sed -i 's/\r$//' /usr/local/bin/start.sh /etc/supervisor/conf.d/voron-sim.conf /etc/nginx/sites-available/default \
-      /home/pi/default-config/*.cfg /home/pi/default-config/*.conf /home/pi/mcu-sim/*.py \
+      /home/pi/default-config/*.cfg /home/pi/default-config/sizes/*.cfg /home/pi/default-config/*.conf /home/pi/mcu-sim/*.py \
  && chmod +x /usr/local/bin/start.sh && chown -R pi:pi /home/pi && chmod 755 /home/pi
 
 EXPOSE 80 7125
