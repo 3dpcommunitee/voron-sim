@@ -847,6 +847,32 @@ function renderSamples(cat) {
     pr.addEventListener('click', async () => { const f = await get(pr); if (f) printFile(f); });
     add.addEventListener('click', () => get(add));
     acts.append(pr, add);
+    // the model (STL): open it in Prepare to slice it again, or download it for OrcaSlicer
+    if (s.stl) {
+      const op = document.createElement('button'); op.className = 'btn small'; op.textContent = 'Open STL in Prepare';
+      op.addEventListener('click', () => { showPage('prepare'); const sel = $('prep-sample'); sel.value = s.stl; sel.dispatchEvent(new Event('change')); });
+      const dl = document.createElement('button'); dl.className = 'btn small'; dl.textContent = 'Download STL';
+      dl.addEventListener('click', async () => {
+        const old = dl.textContent; dl.textContent = 'Loading…'; dl.disabled = true;
+        try {
+          const r = await fetch('prints/' + s.stl);
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          let body = r.body;
+          if (s.stl.endsWith('.gz') && typeof DecompressionStream !== 'undefined') body = body.pipeThrough(new DecompressionStream('gzip'));
+          const blob = new Blob([await new Response(body).arrayBuffer()], { type: 'model/stl' });
+          const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+          a.download = s.stl.split('/').pop().replace(/\.gz$/, '');
+          document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        } catch (e) { showGcError(`Could not download ${s.name}: ${e.message}`); }
+        finally { dl.textContent = old; dl.disabled = false; }
+      });
+      acts.append(op, dl);
+    }
+    if (s.source) {
+      const src = document.createElement('a'); src.className = 'btn small'; src.href = s.source; src.target = '_blank'; src.rel = 'noopener';
+      src.textContent = 'Source'; src.title = 'Where the model comes from: ' + s.source;
+      acts.append(src);
+    }
     card.append(h, p, meta, acts);
     box.append(card);
   }
