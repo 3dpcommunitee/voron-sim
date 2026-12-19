@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YXuYsBjCOPaSc+82SXvrQQt9WFKyz5Dt1PwmlASfB2Q='; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-7f68mfFvaqEQDORpTEA3jp2BuoVkAKyEl01vXSVY9Xs='; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="description" content="Free browser simulator of a stock Voron 2.4 350 running Klipper. Edit printer.cfg, see errors, run G-code, and watch the printer move in 3D.">
 <meta name="theme-color" content="#121212">
 <title>Voron 2.4 350 Simulator</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/orca.css">
+<link rel="stylesheet" href="css/orca-pages.css">
 </head>
 <body>
 <svg class="defs" aria-hidden="true">
@@ -34,11 +35,11 @@
 <header class="orcabar" id="orcabar">
   <a class="ob-logo" href="#home"><img src="favicon.svg" alt=""><span>Voron Sim</span></a>
   <nav class="ob-tabs" id="ob-tabs">
-    <a href="#home" data-tab="home">Home</a>
-    <a href="#prepare" data-tab="prepare">Prepare</a>
-    <a href="#preview" data-tab="preview">Preview</a>
-    <a href="#mainsail" data-tab="device">Device</a>
-    <a href="#project" data-tab="project">Project</a>
+    <a href="#home" data-tab="home" title="Home"><img class="ob-ic" src="img/orca/tab_home_active.svg" alt=""><span class="ob-tl">Home</span></a>
+    <a href="#prepare" data-tab="prepare"><img class="ob-ic" src="img/orca/tab_3d_active.svg" alt="">Prepare</a>
+    <a href="#preview" data-tab="preview"><img class="ob-ic" src="img/orca/tab_preview_active.svg" alt="">Preview</a>
+    <a href="#mainsail" data-tab="device"><img class="ob-ic" src="img/orca/tab_monitor_active.svg" alt="">Device</a>
+    <a href="#project" data-tab="project"><img class="ob-ic" src="img/orca/tab_auxiliary_active.svg" alt="">Project</a>
   </nav>
   <div class="ob-right">
     <button class="btn small primary" id="ob-slice" title="Slice the plate">Slice plate</button>
@@ -241,32 +242,37 @@
 
     <!-- ================= HOME (Orca-style start page) ================= -->
     <section class="page" id="page-home">
-      <div class="home-grid">
-        <div class="card home-hero">
-          <div class="card-body">
-            <h2>Voron 2.4 350 simulator</h2>
-            <p class="muted">Slice a model, send it to the simulated printer and watch it print. Prepare and Preview work like a slicer. Device is the printer (Mainsail).</p>
-            <div class="home-actions">
-              <a class="btn primary" href="#prepare">New project</a>
-              <label class="btn filebtn">Import STL / OBJ<input type="file" id="home-open" accept=".stl,.obj,.gz" multiple></label>
-              <a class="btn" href="#mainsail">Open the printer (Device)</a>
-            </div>
+      <!-- OrcaSlicer resources/web/homepage: left menu (Recent ...), New Project / Open Project, Recently opened -->
+      <div class="oh-wrap">
+        <div class="oh-left">
+          <button class="oh-btn sel" type="button" data-board="recent"><span>Recent</span><span class="arrow"></span></button>
+          <button class="oh-btn" type="button" data-board="samples"><span>Sample models</span><span class="arrow"></span></button>
+          <button class="oh-btn" type="button" data-board="gcode"><span>G-code on the printer</span><span class="arrow"></span></button>
+          <a class="oh-btn" href="https://www.orcaslicer.com/wiki/" target="_blank" rel="noopener"><span>Wiki</span><span class="ext"></span></a>
+          <a class="oh-btn" href="#help"><span>Help (simulator)</span><span class="arrow"></span></a>
+          <div class="oh-foot">
+            <a href="https://github.com/3dpcommunitee/voron-sim/tree/main/kit#readme" target="_blank" rel="noopener">Download the full kit</a><br>
+            <a href="https://3dpcommunitee.github.io/voron-sim/launch/#money" target="_blank" rel="noopener">&#9829; Support the community printer</a>
           </div>
         </div>
-        <div class="card">
-          <div class="card-head"><svg><use href="#i-cube"/></svg>Sample models</div>
-          <div class="card-body"><div class="home-samples" id="home-samples"></div></div>
-        </div>
-        <div class="card">
-          <div class="card-head"><svg><use href="#i-files"/></svg>G-code on the printer</div>
-          <div class="card-body"><ul class="home-files" id="home-files"></ul></div>
-        </div>
-        <div class="card">
-          <div class="card-head"><svg><use href="#i-info"/></svg>More</div>
-          <div class="card-body home-links">
-            <a href="https://github.com/3dpcommunitee/voron-sim/tree/main/kit#readme" target="_blank" rel="noopener">Download the full kit (real Klipper, real Mainsail, OrcaSlicer connects to it)</a>
-            <a href="#help">Help and quick start</a>
-            <a href="https://3dpcommunitee.github.io/voron-sim/launch/#money" target="_blank" rel="noopener">Support the community printer</a>
+        <div class="oh-right">
+          <div class="oh-menu">
+            <a class="oh-mi" href="#prepare" id="home-new"><img src="img/orca/web/i4.png" alt=""><div><div class="t1">New Project</div><div class="d">Create new project</div></div></a>
+            <label class="oh-mi"><img src="img/orca/web/i5.png" alt=""><div><div class="t1">Open Project</div><div class="d">3mf, STL, OBJ</div></div><input type="file" id="home-open-proj" accept=".3mf,.stl,.obj,.gz" multiple></label>
+            <label class="oh-mi"><img src="img/orca/web/i5.png" alt=""><div><div class="t1">Import G-code</div><div class="d">Preview and print .gcode</div></div><input type="file" id="home-open-gcode" accept=".gcode,.gco,.g"></label>
+            <input type="file" id="home-open" accept=".stl,.obj,.gz" multiple hidden>
+          </div>
+          <div class="oh-board" data-board="recent">
+            <div class="oh-sec-title"><span>Recently opened</span><button class="oh-clear" type="button" id="home-clear">Clear all</button></div>
+            <div class="oh-files" id="home-recent"></div>
+          </div>
+          <div class="oh-board" data-board="samples" hidden>
+            <div class="oh-sec-title"><span>Sample models</span></div>
+            <div class="oh-files" id="home-samples"></div>
+          </div>
+          <div class="oh-board" data-board="gcode" hidden>
+            <div class="oh-sec-title"><span>G-code on the printer</span></div>
+            <div class="oh-files" id="home-files"></div>
           </div>
         </div>
       </div>
@@ -274,24 +280,65 @@
 
     <!-- ================= PROJECT (Orca-style project info) ================= -->
     <section class="page" id="page-project">
-      <div class="home-grid">
-        <div class="card">
-          <div class="card-head"><svg><use href="#i-info"/></svg>Project</div>
-          <div class="card-body proj-form">
-            <label>Name<input type="text" id="proj-name" placeholder="My print"></label>
-            <label>Notes<textarea id="proj-notes" rows="6" placeholder="Material, settings, what to check ..."></textarea></label>
-            <p class="muted">Name and notes stay in this browser.</p>
-          </div>
+      <!-- OrcaSlicer resources/web/model (ProjectPanel): Model Information, Accessories, Profile Information, Edit Project Info -->
+      <div class="op-wrap">
+        <div class="op-left">
+          <button class="op-btn sel" type="button" data-board="info"><img src="img/orca/web/info_h.svg" alt=""><span>Model Information</span></button>
+          <button class="op-btn" type="button" data-board="files"><img src="img/orca/web/file_h.svg" alt=""><span>Accessories</span></button>
+          <button class="op-btn" type="button" data-board="profile"><img src="img/orca/web/profile_h.svg" alt=""><span>Profile Information</span></button>
+          <button class="op-btn" type="button" data-board="edit"><img src="img/orca/web/edit.svg" alt=""><span>Edit Project Info</span></button>
         </div>
-        <div class="card">
-          <div class="card-head"><svg><use href="#i-cube"/></svg>Plate</div>
-          <div class="card-body">
-            <dl class="stats" id="proj-stats"></dl>
-            <div class="tf-buttons">
-              <a class="btn small" href="#prepare">Edit plate</a>
-              <button class="btn small" id="proj-stl">Download plate STL</button>
-              <button class="btn small" id="proj-gcode">Download G-code</button>
+        <div class="op-right">
+          <div class="op-board" data-board="info">
+            <div class="op-empty" id="proj-empty"><img src="img/orca/web/null.png" alt=""><div class="t">No model information</div><button class="obtn primary" type="button" id="proj-edit-btn">Edit Project Info</button></div>
+            <div id="proj-info" hidden>
+              <div class="op-title">Model name: <span id="proj-v-name"></span></div>
+              <div class="op-sub">Created by: <b id="proj-v-author"></b> &nbsp; License: <b id="proj-v-license"></b></div>
+              <div class="op-cover" id="proj-cover"></div>
+              <div class="op-desc" id="proj-v-desc"></div>
             </div>
+          </div>
+          <div class="op-board" data-board="files" hidden>
+            <div class="op-title">Accessories (<span id="proj-n-all">0</span>)</div>
+            <div class="op-h">BOM (<span id="proj-n-bom">0</span>)</div>
+            <div class="op-files" id="proj-f-bom"></div>
+            <div class="op-h">Assembly Guide (<span id="proj-n-guide">0</span>)</div>
+            <div class="op-files" id="proj-f-guide"></div>
+            <div class="op-h">Other (<span id="proj-n-other">0</span>)</div>
+            <div class="op-files" id="proj-f-other"></div>
+            <div class="op-btns">
+              <label class="obtn op-add">Add BOM file<input type="file" data-kind="bom" multiple></label>
+              <label class="obtn op-add">Add assembly guide<input type="file" data-kind="guide" multiple></label>
+              <label class="obtn op-add">Add other file<input type="file" data-kind="other" multiple></label>
+            </div>
+            <p class="muted">Files stay in this browser (max 2 MB each).</p>
+          </div>
+          <div class="op-board" data-board="profile" hidden>
+            <div class="op-title">Profile name: <span id="proj-p-name"></span></div>
+            <div class="op-sub">Profile Author: <b id="proj-p-author"></b></div>
+            <div class="op-h">Profile description</div>
+            <div class="op-desc" id="proj-p-desc"></div>
+            <div class="op-h">Plate</div>
+            <dl class="op-kv" id="proj-stats"></dl>
+            <div class="op-btns">
+              <a class="obtn" href="#prepare">Edit plate</a>
+              <button class="obtn" type="button" id="proj-stl">Download plate STL</button>
+              <button class="obtn" type="button" id="proj-gcode">Download G-code</button>
+            </div>
+          </div>
+          <div class="op-board" data-board="edit" hidden>
+            <div class="op-title">Edit Project Info</div>
+            <div class="op-form">
+              <label for="proj-name">Model name</label><input type="text" id="proj-name" placeholder="My print">
+              <label for="proj-author">Created by</label><input type="text" id="proj-author">
+              <label for="proj-license">License</label><select id="proj-license"><option></option><option>BY</option><option>BY-SA</option><option>BY-ND</option><option>BY-NC</option><option>BY-NC-SA</option><option>BY-NC-ND</option><option>CC0</option><option>GPL-3.0</option></select>
+              <label for="proj-notes">Model description</label><textarea id="proj-notes" placeholder="Material, settings, what to check ..."></textarea>
+              <label for="proj-pname">Profile name</label><input type="text" id="proj-pname">
+              <label for="proj-pauthor">Profile Author</label><input type="text" id="proj-pauthor">
+              <label for="proj-pdesc">Profile description</label><textarea id="proj-pdesc"></textarea>
+              <label>Cover picture</label><div class="op-btns"><button class="obtn" type="button" id="proj-snap">Use the plate view</button><label class="obtn op-add">Choose picture<input type="file" id="proj-cover-file" accept="image/*"></label></div>
+            </div>
+            <p class="muted">Project info stays in this browser.</p>
           </div>
         </div>
       </div>
@@ -379,24 +426,23 @@
           <div class="olegend" id="pv-legend-box">
             <div class="olg-head">
               <button class="oib olg-fold" id="pv-legend-fold" type="button" title="Hide / show the legend">&#9662;</button>
-              <select id="pv-color" aria-label="View type">
-                <option value="type">Line Type</option><option value="height">Layer height</option><option value="width">Line width</option>
-                <option value="speed">Speed</option><option value="fan">Fan speed</option><option value="temp">Temperature</option>
-                <option value="flow">Volumetric flow rate</option><option value="ltime">Layer time (linear)</option><option value="filament">Filament</option>
-              </select>
+              <select id="pv-color" aria-label="View type"><option value="type">Line Type</option></select>
             </div>
-            <table class="legend" id="pv-legend"></table>
-            <div class="olg-opts">
-              <label><input type="checkbox" id="pv-travel"> Travel</label>
+            <div class="olg-body" id="pv-legend"></div>
+          </div>
+          <div class="osim" id="pv-sim">
+            <div class="osim-head">
+              <button class="oib" id="pv-sim-fold" type="button" title="Hide / show">&#9662;</button>
+              <span class="osim-title">Simulator check</span>
             </div>
-            <div class="olg-est">
+            <div class="osim-body">
               <div class="olg-title" id="pv-name">Nothing sliced yet</div>
               <dl class="stats" id="pv-stats"></dl>
               <div class="pbar slim" id="pv-pbar" hidden><div id="pv-bar"></div></div>
               <div class="gc-error" id="pv-error" hidden></div>
               <div class="tf-buttons">
                 <button class="obtn primary" id="pv-print" disabled>Print plate</button>
-                <button class="obtn" id="pv-export" disabled>Export G-code</button>
+                <button class="obtn" id="pv-export" disabled>Export G-code file</button>
                 <button class="obtn" id="pv-real" disabled title="Run this G-code in the real Klipper host software (in your browser)">Check with real Klipper</button>
                 <button class="obtn" id="pv-focus">Zoom to print</button>
               </div>
@@ -404,15 +450,29 @@
             </div>
           </div>
           <p class="pv-empty muted" id="pv-empty">Go to Prepare, add a model and push "Slice plate". The result shows here.</p>
-          <div class="ovs" id="pv-vs">
+          <div class="ovs" id="pv-vs" title="Right-click: add pause, custom G-code, jump to layer">
             <div class="ovs-lab top" id="pv-layer-label">-</div>
             <div class="ovs-track">
+              <div class="ovs-ticks" id="pv-ticks"></div>
               <input type="range" id="pv-layer" min="0" max="0" value="0" step="1" aria-label="Top layer">
               <input type="range" id="pv-layer-lo" min="0" max="0" value="0" step="1" aria-label="Bottom layer">
             </div>
             <div class="ovs-lab bot" id="pv-layer-lo-label">-</div>
+            <div class="ovs-btns">
+              <button class="oib" id="pv-one" type="button" title="Show one layer only"><svg viewBox="0 0 16 16" class="oi-s"><path fill="currentColor" d="M8 2 1 5.5 8 9l7-3.5zM2.6 8.3 1 9.1l7 3.5 7-3.5-1.6-.8L8 11z"/></svg></button>
+              <button class="oib" id="pv-cog" type="button" title="Layer menu"><svg viewBox="0 0 24 24" class="oi-s"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button>
+            </div>
+          </div>
+          <div class="omenu" id="pv-menu" hidden></div>
+          <div class="odlg-mini" id="pv-dlg" hidden>
+            <div class="odm-box">
+              <div class="odm-title" id="pv-dlg-title"></div>
+              <div class="odm-body" id="pv-dlg-body"></div>
+              <div class="odm-btns"><button class="obtn primary" id="pv-dlg-ok" type="button">OK</button><button class="obtn" id="pv-dlg-cancel" type="button">Cancel</button></div>
+            </div>
           </div>
           <div class="ogcode" id="pv-gcode" hidden></div>
+          <div class="oprops" id="pv-props" hidden></div>
           <div class="ohs">
             <input type="range" id="pv-move" min="0" max="0" value="0" step="1" aria-label="Moves of the top layer">
             <span class="mono" id="pv-move-label"></span>
@@ -528,7 +588,10 @@
     <!-- ================= HELP ================= -->
     <section class="page" id="page-mainsail">
       <div class="ms-bar">
-        <span><b>Real Mainsail</b> (v2.19.0, GPL-3.0) connected to the simulated printer. The Dashboard and Mainsail show the same printer.</span>
+        <span class="ms-name"><b>Voron 2.4 (simulated)</b> &middot; Mainsail v2.19.0</span>
+        <nav class="ms-tools" aria-label="Simulator tools">
+          <a href="#dashboard">Sim dashboard</a><a href="#cosmetics">Cosmetics</a><a href="#console">Console</a><a href="#files">G-code files</a><a href="#machine">Machine</a><a href="#help">Help</a>
+        </nav>
         <button class="btn small" id="ms-reload">Reload Mainsail</button>
         <button class="btn small" id="ms-3d-toggle">Hide 3D view</button>
       </div>
@@ -567,7 +630,7 @@
 <datalist id="cmd-list"></datalist>
 <div class="dropzone" id="dropzone" hidden><div>Drop G-code to upload it to the printer, or STL / OBJ to put it on the plate</div></div>
 <script src="js/errors.js"></script>
-<script type="importmap" id="vmap">{"imports":{"./js/app.js":"./js/app.js?v=e848c5444b","./js/boards-data.js":"./js/boards-data.js?v=33775a4863","./js/boards.js":"./js/boards.js?v=d38d2454d2","./js/camera.js":"./js/camera.js?v=3f7a074ba9","./js/color-picker.js":"./js/color-picker.js?v=f9d5c2ea99","./js/commands.js":"./js/commands.js?v=3fd12f1a72","./js/config.js":"./js/config.js?v=b2f3bd9a26","./js/cosmetics.js":"./js/cosmetics.js?v=d855c75ab7","./js/default-config.js":"./js/default-config.js?v=9b66b2a928","./js/errors.js":"./js/errors.js?v=fa2f0feb80","./js/features.js":"./js/features.js?v=6d59026688","./js/klipper-real.js":"./js/klipper-real.js?v=d4ea603d2f","./js/klipper-worker.js":"./js/klipper-worker.js?v=25aaf2ba34","./js/mesh-io.js":"./js/mesh-io.js?v=6deeb065e3","./js/model-loader.js":"./js/model-loader.js?v=3c6bf25239","./js/moonraker/server.js":"./js/moonraker/server.js?v=3e3f6687db","./js/moonraker/shim.js":"./js/moonraker/shim.js?v=53bd237b73","./js/orca/orca-data.js":"./js/orca/orca-data.js?v=0af538985c","./js/orca/orca-ui.js":"./js/orca/orca-ui.js?v=d906c43b74","./js/orca/sidebar.js":"./js/orca/sidebar.js?v=0fa00e6c51","./js/orca/state.js":"./js/orca/state.js?v=94c42a1b80","./js/prepare.js":"./js/prepare.js?v=48820fbcb2","./js/preview.js":"./js/preview.js?v=136a5ca077","./js/printer-model.js":"./js/printer-model.js?v=49f0329e8f","./js/printer.js":"./js/printer.js?v=048d9a14de","./js/real-ui.js":"./js/real-ui.js?v=32b7afd400","./js/sample-gcode.js":"./js/sample-gcode.js?v=548f033e74","./js/sizes.js":"./js/sizes.js?v=f3a93fbf6b","./js/slicer/settings.js":"./js/slicer/settings.js?v=22fc7ac7d3","./js/slicer/slicer.js":"./js/slicer/slicer.js?v=b02c0a010a","./js/slicer/worker.js":"./js/slicer/worker.js?v=948fb8eea5","./js/template.js":"./js/template.js?v=53e50784cd","./js/viewer.js":"./js/viewer.js?v=099044aae4","./vendor/three.bundle.min.js":"./vendor/three.bundle.min.js?v=808d9bba0d"}}</script>
-<script type="module" src="js/app.js?v=e848c5444b"></script>
+<script type="importmap" id="vmap">{"imports":{"./js/app.js":"./js/app.js?v=5f9abbf2eb","./js/boards-data.js":"./js/boards-data.js?v=33775a4863","./js/boards.js":"./js/boards.js?v=d38d2454d2","./js/camera.js":"./js/camera.js?v=3f7a074ba9","./js/color-picker.js":"./js/color-picker.js?v=f9d5c2ea99","./js/commands.js":"./js/commands.js?v=3fd12f1a72","./js/config.js":"./js/config.js?v=b2f3bd9a26","./js/cosmetics.js":"./js/cosmetics.js?v=d855c75ab7","./js/default-config.js":"./js/default-config.js?v=9b66b2a928","./js/errors.js":"./js/errors.js?v=fa2f0feb80","./js/features.js":"./js/features.js?v=11be839cb7","./js/klipper-real.js":"./js/klipper-real.js?v=d4ea603d2f","./js/klipper-worker.js":"./js/klipper-worker.js?v=25aaf2ba34","./js/mesh-io.js":"./js/mesh-io.js?v=6deeb065e3","./js/model-loader.js":"./js/model-loader.js?v=3c6bf25239","./js/moonraker/server.js":"./js/moonraker/server.js?v=3e3f6687db","./js/moonraker/shim.js":"./js/moonraker/shim.js?v=53bd237b73","./js/orca/orca-data.js":"./js/orca/orca-data.js?v=0af538985c","./js/orca/orca-ui.js":"./js/orca/orca-ui.js?v=d906c43b74","./js/orca/pages.js":"./js/orca/pages.js?v=876e37c4ab","./js/orca/sidebar.js":"./js/orca/sidebar.js?v=0fa00e6c51","./js/orca/state.js":"./js/orca/state.js?v=94c42a1b80","./js/prepare.js":"./js/prepare.js?v=48820fbcb2","./js/preview.js":"./js/preview.js?v=40da605c78","./js/printer-model.js":"./js/printer-model.js?v=49f0329e8f","./js/printer.js":"./js/printer.js?v=e2f97a0fae","./js/real-ui.js":"./js/real-ui.js?v=32b7afd400","./js/sample-gcode.js":"./js/sample-gcode.js?v=548f033e74","./js/sizes.js":"./js/sizes.js?v=f3a93fbf6b","./js/slicer/settings.js":"./js/slicer/settings.js?v=22fc7ac7d3","./js/slicer/slicer.js":"./js/slicer/slicer.js?v=b02c0a010a","./js/slicer/worker.js":"./js/slicer/worker.js?v=948fb8eea5","./js/template.js":"./js/template.js?v=53e50784cd","./js/viewer.js":"./js/viewer.js?v=9221a233a5","./vendor/three.bundle.min.js":"./vendor/three.bundle.min.js?v=808d9bba0d"}}</script>
+<script type="module" src="js/app.js?v=5f9abbf2eb"></script>
 </body>
 </html>

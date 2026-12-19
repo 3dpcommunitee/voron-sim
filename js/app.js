@@ -9,6 +9,7 @@ import { Viewer, CAM_PLACES, CAM_DEFAULT, CAM_LIMITS, saveCamOpts } from './view
 import { COMMANDS, resolveAlias, macroLabel } from './commands.js';
 import { initPrepare } from './prepare.js';
 import { initPreview } from './preview.js';
+import { initHomeProject } from './orca/pages.js';
 import { lineFeatures, segmentFeatures } from './features.js';
 import { checkWithRealKlipper } from './real-ui.js';
 import { MoonrakerSim } from './moonraker/server.js';
@@ -43,6 +44,7 @@ function showPage(name) {
   document.body.classList.toggle('mode-device', !orca);
   document.body.classList.toggle('mode-prepare', name === 'prepare');
   document.body.classList.toggle('mode-preview', name === 'preview');
+  document.body.classList.toggle('mode-ms', name === 'mainsail');
   for (const a of $$('#ob-tabs a')) a.classList.toggle('on', a.dataset.tab === (orca ? name : 'device'));
   for (const p of $$('.page')) p.classList.toggle('active', p.id === 'page-' + name);
   for (const a of $$('.nav')) a.classList.toggle('active', a.dataset.page === name);
@@ -53,8 +55,8 @@ function showPage(name) {
   if (name === 'preview' && preview) preview.show();
   if (name === 'mainsail') { const f = $('mainsail-frame'); if (!f.src) f.src = 'mainsail/index.html'; }
   if (name === 'cosmetics') { const f = $('cosmetics-frame'); if (!f.src) f.src = 'cosmetics.html?t=' + Date.now(); } // ?t: never an old cached page in the frame
-  if (name === 'home') renderHome();
-  if (name === 'project') renderProject();
+  if (name === 'home') pages?.renderHome();
+  if (name === 'project') pages?.renderProject();
   if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
 }
 // The one 3D view (orbit + zoom) moves between the Sim dashboard and the top of the Device (Mainsail) page.
@@ -788,7 +790,7 @@ function removeFile(f) {
   dbDo('readwrite', (st) => st['delete'](f.name));
 }
 function renderFiles() {
-  renderHomeFiles();
+  if (pages && $('page-home')?.classList.contains('active')) pages.renderHome();
   const tb = $('file-rows');
   tb.textContent = '';
   if (!files.length) {
@@ -1140,78 +1142,12 @@ setInterval(() => {
   refreshAll();
 }, 500);
 
-// ================================================================ Orca-style Home and Project pages
-function renderHomeFiles() {
-  const ul = $('home-files');
-  if (!ul) return;
-  ul.textContent = '';
-  if (!files.length) { const li = document.createElement('li'); li.className = 'muted'; li.textContent = 'No G-code yet. Slice a model in Prepare.'; ul.append(li); return; }
-  for (const f of files.slice(0, 6)) {
-    const li = document.createElement('li');
-    const sp = document.createElement('span'); sp.textContent = f.name; sp.title = f.name;
-    const pv = document.createElement('button'); pv.className = 'btn small'; pv.textContent = 'Preview';
-    pv.addEventListener('click', () => { showPage('preview'); preview?.load(f.name, f.text, f); });
-    const pr = document.createElement('button'); pr.className = 'btn small primary'; pr.textContent = 'Print';
-    pr.addEventListener('click', () => printFile(f));
-    li.append(sp, pv, pr); ul.append(li);
-  }
-}
-var homeSamplesDone = false;
-function renderHome() {
-  renderHomeFiles();
-  if (homeSamplesDone) return;
-  homeSamplesDone = true;
-  fetch('prints/index.json').then(r => r.json()).then((items) => {
-    const box = $('home-samples');
-    for (const it of items) {
-      if (!it.stl) continue;
-      const b = document.createElement('button'); b.className = 'btn small'; b.textContent = it.name;
-      b.title = `${it.description || ''} (${it.license})`;
-      b.addEventListener('click', () => {
-        showPage('prepare');
-        const sel = $('prep-sample');
-        sel.value = it.stl; sel.dispatchEvent(new Event('change'));
-      });
-      box.append(b);
-    }
-  }).catch(() => { $('home-samples').textContent = 'Could not load the sample list.'; });
-}
-var PROJ_KEY = 'voronsim.project';
-function renderProject() {
-  const dl = $('proj-stats'); dl.textContent = '';
-  const objs = prep?.plate?.objects || [];
-  const rows = { 'Objects on plate': String(objs.length), 'Sliced G-code files': String(files.length) };
-  if (objs.length) rows['Models'] = objs.map(o => o.name).join(', ');
-  if (files[0]) rows['Last G-code'] = files[0].name;
-  for (const [k, v] of Object.entries(rows)) {
-    const dt = document.createElement('dt'); dt.textContent = k;
-    const dd = document.createElement('dd'); dd.textContent = v;
-    dl.append(dt, dd);
-  }
-  $('proj-stl').disabled = !objs.length;
-  $('proj-gcode').disabled = !files.length;
-}
+// ================================================================ Orca-style Home and Project pages (js/orca/pages.js)
+var pages; // set in initOrcaShell (that runs before this line)
 function initOrcaShell() {
-  let proj = {};
-  try { proj = JSON.parse(localStorage.getItem(PROJ_KEY) || '{}'); } catch { /* ignore */ }
-  $('proj-name').value = proj.name || '';
-  $('proj-notes').value = proj.notes || '';
-  const save = () => { try { localStorage.setItem(PROJ_KEY, JSON.stringify({ name: $('proj-name').value, notes: $('proj-notes').value })); } catch { /* private mode */ } };
-  $('proj-name').addEventListener('input', save);
-  $('proj-notes').addEventListener('input', save);
-  $('proj-stl').addEventListener('click', () => prep?.plate.downloadSTL());
-  $('proj-gcode').addEventListener('click', () => {
-    const f = files[0]; if (!f) return;
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([f.text], { type: 'text/plain' }));
-    a.download = f.name; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  });
-  $('home-open').addEventListener('change', (e) => {
-    const list = [...e.target.files]; e.target.value = '';
-    if (!list.length) return;
-    showPage('prepare'); prep?.addFiles(list);
-  });
+  try {
+    pages = initHomeProject({ getFiles: () => files, preview, getPrep: () => prep, printFile, removeFile, showPage, addFile });
+  } catch (e) { console.error('Home / Project pages failed', e); window.__simError?.('Home / Project pages failed: ' + e.message); }
   // the top bar buttons press the page buttons, and copy their disabled state
   const mirror = (src, dst) => {
     const s = $(src), d = $(dst);

@@ -1,0 +1,190 @@
+/* Home, Preview, Device and Project tabs in the OrcaSlicer look.
+   Colors: OrcaSlicer resources/web/include/global.css (dark mode) and the ImGui legend style in
+   src/slic3r/GUI/GCodeViewer.cpp (window rounding 8, background alpha 0.8, white separator 60 %). */
+:root {
+  --og-main: #00675b; --og-main-hover: #008172; --og-main-fixed: #009688; --og-bg: #2d2d31; --og-bg2: #36363b;
+  --og-side: #242428; --og-checked: #223c3c; --og-focus: #283232; --og-text: #efeff0; --og-label: #b2b3b5;
+  --og-dis: #65656a; --og-border: #4a4a51; --og-btn: #3e3e45; --og-btn-hover: #4d4d54;
+}
+
+/* ---------------------------------------------------------------- top tabs with the Orca tab icons */
+.ob-tabs a { gap: 7px; }
+.ob-tabs a .ob-ic { width: 18px; height: 18px; flex: none; opacity: .8; }
+.ob-tabs a.on .ob-ic { opacity: 1; }
+.ob-tabs a.on { background: var(--og-main); color: #fff; border-bottom-color: transparent; }
+.ob-tabs a.on:hover { background: var(--og-main-hover); }
+
+/* ---------------------------------------------------------------- Preview: legend (ImGui window) */
+#pv-legend-box.olegend { width: auto; min-width: 260px; max-width: calc(100% - 100px); padding: 8px 0 10px; border-radius: 8px; background: rgba(45, 45, 49, .8); font-size: 13px; line-height: 1.35; backdrop-filter: blur(2px); }
+#pv-legend-box .olg-head { padding: 0 10px 4px; }
+#pv-legend-box .olg-head select { min-width: 170px; background: rgba(0, 0, 0, .3); border-color: #5a5a60; font-weight: 400; }
+#pv-legend-box .olg-head select:focus { outline: 1px solid var(--og-main-fixed); }
+.olg-body { padding: 0 10px; }
+.olg-table { border-collapse: collapse; width: 100%; margin-top: 4px; }
+.olg-table th { text-align: left; font-weight: 700; color: var(--og-text); padding: 4px 6px 3px; white-space: nowrap; border-bottom: 1px solid rgba(255, 255, 255, .6); }
+.olg-table th.olg-title { border-bottom: 0; padding-left: 2px; }
+.olg-table tr.olg-hr:not(:first-child) th { padding-top: 10px; }
+.olg-table td { padding: 2px 6px; white-space: nowrap; color: var(--og-text); }
+.olg-table td.num { text-align: left; font-variant-numeric: tabular-nums; }
+.olg-table td.olg-name { padding-left: 2px; }
+.olg-table td.olg-eye { width: 22px; text-align: right; padding-right: 0; }
+.olg-table tr.off td:not(.olg-eye) { color: var(--og-dis); }
+.olg-table tr.off .swatch { opacity: .35; }
+.olg-table .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 2px; margin-right: 7px; vertical-align: -2px; }
+.olg-sum { display: flex; flex-direction: column; gap: 2px; padding: 4px 2px; }
+#pv-legend-box .olg-est { border-top: 0; margin-top: 8px; padding: 0 2px; }
+.olg-etitle { font-weight: 700; margin-bottom: 2px; }
+.olg-dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 14px; margin: 0; }
+.olg-dl dt { color: var(--og-text); }
+.olg-dl dd { margin: 0; font-variant-numeric: tabular-nums; }
+#pv-legend-box.folded .olg-body { display: none; }
+
+/* simulator box (not in Orca: our own extra) */
+.osim { position: absolute; right: 120px; top: 10px; z-index: 5; width: 330px; max-width: calc(100% - 120px); border-radius: 8px; background: rgba(45, 45, 49, .8); font-size: 12.5px; }
+.osim-head { display: flex; align-items: center; gap: 4px; padding: 4px 8px 0 4px; }
+.osim-title { font-weight: 700; }
+.osim-body { padding: 2px 10px 10px; }
+.osim.folded .osim-body { display: none; }
+.osim .stats { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; margin: 0 0 6px; }
+.osim .stats dt { color: var(--og-label); }
+.osim .stats dd { margin: 0; text-align: right; }
+.osim .tf-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* vertical layer slider (IMSlider): marks, one-layer and menu buttons */
+.ovs-ticks { position: absolute; inset: 0; pointer-events: none; }
+.ovs-tick { position: absolute; left: 3px; width: 28px; height: 3px; margin-top: -1px; border-radius: 2px; background: #e0b030; }
+.ovs-tick.custom { background: #4fc3f7; }
+.ovs.one #pv-layer-lo, .ovs.one #pv-layer-lo-label { visibility: hidden; }
+.ovs-btns { position: absolute; left: 50%; bottom: -54px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 2px; }
+.ovs-btns .oib { width: 26px; height: 24px; color: var(--og-label); background: rgba(45, 45, 49, .8); }
+.ovs-btns .oib:hover, .ovs-btns .oib.on { color: #fff; background: var(--og-main); }
+#page-preview .ovs { bottom: 100px; }
+
+.omenu { position: absolute; z-index: 20; min-width: 190px; padding: 4px; border-radius: 6px; background: rgba(36, 36, 40, .97); border: 1px solid var(--og-border); box-shadow: 0 4px 14px rgba(0, 0, 0, .5); }
+.omenu-item { display: block; width: 100%; text-align: left; padding: 6px 10px; border: 0; border-radius: 4px; background: transparent; color: var(--og-text); font-size: 13px; cursor: pointer; }
+.omenu-item:hover { background: var(--og-main); }
+
+.odlg-mini { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .35); }
+.odlg-mini[hidden] { display: none; }
+.odm-box { width: min(420px, calc(100% - 30px)); border-radius: 8px; background: var(--og-bg); border: 1px solid var(--og-border); box-shadow: 0 6px 24px rgba(0, 0, 0, .6); }
+.odm-title { padding: 8px 12px; font-weight: 600; border-bottom: 1px solid var(--og-border); }
+.odm-body { padding: 10px 12px; }
+.odm-body p { margin: 0 0 8px; color: var(--og-label); }
+.odm-body textarea, .odm-body input { width: 100%; box-sizing: border-box; background: #1f1f22; color: var(--og-text); border: 1px solid var(--og-border); border-radius: 4px; padding: 5px 7px; font-family: var(--mono); font-size: 13px; }
+.odm-btns { display: flex; justify-content: flex-end; gap: 8px; padding: 0 12px 12px; }
+
+/* move properties window (over the horizontal slider) */
+.oprops { position: absolute; left: 50%; transform: translateX(-50%); bottom: 58px; z-index: 6; padding: 6px 10px; border-radius: 8px; background: rgba(45, 45, 49, .8); font-size: 12.5px; }
+.opr-head { display: flex; align-items: center; gap: 8px; }
+.opr-detail { white-space: nowrap; }
+.opr-tgl { width: 22px; height: 22px; color: var(--og-text); }
+.opr-table { border-collapse: collapse; margin-top: 4px; }
+.opr-table td { padding: 1px 6px; white-space: nowrap; }
+.opr-table td.k { color: var(--og-label); }
+.ogcode { bottom: 60px; }
+
+@media (max-width: 760px) {
+  .osim { display: none; }
+  .oprops { bottom: 52px; font-size: 11.5px; }
+  #pv-legend-box.olegend { min-width: 0; }
+}
+
+/* ---------------------------------------------------------------- Home (resources/web/homepage) */
+main:has(#page-home.active), main:has(#page-project.active), main:has(#page-mainsail.active) { padding: 0; }
+#page-home.active, #page-project.active { display: flex; }
+.oh-wrap, .op-wrap { display: flex; width: 100%; min-height: calc(100vh - var(--ob)); min-height: calc(100dvh - var(--ob)); background: var(--og-side); color: var(--og-text); font-size: 14px; }
+.oh-left, .op-left { width: 220px; flex: none; border-right: 1px solid var(--og-border); background: var(--og-side); padding-top: 8px; display: flex; flex-direction: column; }
+.oh-btn, .op-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 44px; padding: 0 10px 0 18px; border: 1px solid transparent; color: var(--og-text); text-decoration: none; cursor: pointer; background: transparent; font: inherit; text-align: left; width: 100%; }
+.oh-btn:hover, .op-btn:hover { border-color: var(--og-main-fixed); }
+.oh-btn.sel, .op-btn.sel { background: var(--og-checked); border-color: var(--og-checked); font-weight: 700; }
+.oh-btn .arrow::after { content: '›'; font-size: 18px; color: var(--og-label); }
+.oh-btn .ext::after { content: '↗'; font-size: 13px; color: var(--og-label); }
+.oh-left .oh-foot { margin-top: auto; padding: 12px 18px; font-size: 12px; color: var(--og-label); }
+.oh-left .oh-foot a { color: var(--og-main-fixed); }
+.oh-right { flex: 1; min-width: 0; padding: 14px 24px; overflow-y: auto; background: var(--og-side); }
+.oh-menu { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; min-height: 140px; }
+.oh-mi { display: flex; align-items: center; gap: 1em; width: 253px; height: 100px; padding-left: 22px; border: 1px solid var(--og-border); border-radius: 13px; cursor: pointer; color: var(--og-text); text-decoration: none; background: transparent; font: inherit; text-align: left; box-sizing: border-box; position: relative; }
+.oh-mi:hover { border-color: var(--og-main-fixed); background: var(--og-focus); }
+.oh-mi img { width: 56px; height: 56px; }
+.oh-mi .t1 { font-weight: 700; }
+.oh-mi .d { color: var(--og-label); font-size: 13px; margin-top: 2px; }
+.oh-mi input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.oh-sec-title { display: flex; align-items: center; justify-content: space-between; margin: 20px 0 10px; font-weight: 700; font-size: 15px; }
+.oh-clear { padding: 4px 12px; border-radius: 12px; border: 1px solid var(--og-border); background: var(--og-btn); color: var(--og-text); font-size: 12.5px; cursor: pointer; }
+.oh-clear:hover { background: var(--og-btn-hover); }
+.oh-files { display: flex; flex-wrap: wrap; gap: 20px; }
+.oh-file { width: 184px; cursor: pointer; position: relative; }
+.oh-thumb { width: 184px; height: 184px; border-radius: 8px; background: var(--og-bg); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.oh-thumb canvas, .oh-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.oh-file:hover .oh-thumb { background: var(--og-focus); box-shadow: inset 0 0 1px 1px var(--og-main-fixed); }
+.oh-fname { margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.oh-fdate { color: var(--og-label); font-size: 12.5px; margin-top: 2px; }
+.oh-acts { display: none; justify-content: space-between; gap: 6px; margin-top: 6px; min-height: 36px; }
+.oh-file:hover .oh-fname, .oh-file:hover .oh-fdate { display: none; }
+.oh-file:hover .oh-acts { display: flex; }
+.oh-acts button { flex: 1; padding: 4px 6px; border-radius: 12px; border: 1px solid var(--og-border); background: var(--og-btn); color: var(--og-text); font-size: 12px; cursor: pointer; }
+.oh-acts button:hover { background: var(--og-btn-hover); }
+.oh-acts button.pri { background: var(--og-main); border-color: var(--og-main); }
+.oh-acts button.del { flex: 0 0 32px; background: #6a2a2a; border-color: #7d3434; }
+.oh-empty { color: var(--og-label); }
+.oh-board[hidden] { display: none; }
+.oh-links { display: flex; flex-direction: column; gap: 10px; max-width: 640px; }
+.oh-links a { color: var(--og-main-fixed); }
+
+/* ---------------------------------------------------------------- Project (resources/web/model) */
+.op-btn img { width: 18px; height: 18px; margin-right: 8px; filter: brightness(1.5); }
+.op-btn span { flex: 1; }
+.op-right { flex: 1; min-width: 0; padding: 18px 28px; overflow-y: auto; background: var(--og-bg); }
+.op-board[hidden] { display: none; }
+.op-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; height: 70vh; color: var(--og-label); }
+.op-empty .t { font-weight: 700; color: var(--og-text); font-size: 16px; }
+.op-title { font-size: 18px; font-weight: 700; margin: 0 0 4px; }
+.op-sub { color: var(--og-label); margin-bottom: 14px; }
+.op-sub b { color: var(--og-text); font-weight: 500; }
+.op-cover { width: min(520px, 100%); aspect-ratio: 4 / 3; border-radius: 8px; background: var(--og-side); display: flex; align-items: center; justify-content: center; overflow: hidden; margin-bottom: 14px; }
+.op-cover canvas, .op-cover img { width: 100%; height: 100%; object-fit: contain; }
+.op-desc { white-space: pre-wrap; max-width: 820px; line-height: 1.5; }
+.op-h { font-weight: 700; font-size: 15px; margin: 18px 0 8px; }
+.op-files { display: flex; flex-wrap: wrap; gap: 10px; }
+.op-file { display: flex; align-items: center; gap: 10px; width: 300px; padding: 8px 10px; border-radius: 6px; background: var(--og-side); border: 1px solid var(--og-border); }
+.op-file .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.op-file .s { color: var(--og-label); font-size: 12px; }
+.op-file button { border: 0; background: transparent; color: var(--og-label); cursor: pointer; font-size: 15px; }
+.op-file button:hover { color: #fff; }
+.op-add { display: inline-flex; align-items: center; gap: 6px; position: relative; }
+.op-add input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.op-form { display: grid; grid-template-columns: 160px 1fr; gap: 10px 14px; max-width: 760px; align-items: start; }
+.op-form label { color: var(--og-label); padding-top: 6px; }
+.op-form input, .op-form textarea, .op-form select { background: #1f1f22; color: var(--og-text); border: 1px solid var(--og-border); border-radius: 4px; padding: 5px 8px; font: inherit; }
+.op-form textarea { min-height: 140px; resize: vertical; }
+.op-form input:focus, .op-form textarea:focus { outline: 1px solid var(--og-main-fixed); }
+.op-kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 18px; }
+.op-kv dt { color: var(--og-label); }
+.op-kv dd { margin: 0; }
+.op-btns { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+
+/* ---------------------------------------------------------------- Device: the printer web page fills the tab (PrinterWebView) */
+#page-mainsail.active { display: flex; flex-direction: column; gap: 0; height: auto; }
+#page-mainsail .ms-bar { flex: none; margin: 0; padding: 4px 10px; border-radius: 0; background: var(--og-side); border-bottom: 1px solid #000; font-size: 12.5px; color: var(--og-label); position: sticky; top: var(--ob); z-index: 4; }
+#page-mainsail .ms-frame { flex: none; width: 100%; height: calc(100vh - var(--ob) - 38px); height: calc(100dvh - var(--ob) - 38px); min-height: 420px; border: 0; border-radius: 0; }
+#page-mainsail .viewer-card { margin: 0; border-radius: 0; }
+#page-mainsail #ms-3d-slot:empty { display: none; }
+
+@media (max-width: 760px) {
+  .oh-left, .op-left { width: 150px; }
+  .oh-btn, .op-btn { padding-left: 10px; font-size: 13px; }
+  .oh-right, .op-right { padding: 10px 12px; }
+  .oh-mi { width: 100%; height: 76px; }
+  .oh-mi img { width: 40px; height: 40px; }
+  .oh-file, .oh-thumb { width: 140px; }
+  .oh-thumb { height: 140px; }
+  .op-form { grid-template-columns: 1fr; }
+}
+#page-mainsail .ms-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ms-name { white-space: nowrap; }
+.ms-tools { display: flex; gap: 2px; flex-wrap: wrap; margin-right: auto; }
+.ms-tools a { padding: 3px 9px; border-radius: 4px; color: var(--og-text); text-decoration: none; }
+.ms-tools a:hover { background: var(--og-btn-hover); }
+/* Device tab: Orca shows only the printer web page under the tabs (no extra side menu) */
+body.mode-ms .sidebar, body.mode-ms .appbar, body.mode-ms .banner { display: none; }
+body.mode-ms .app { margin-left: 0; }
