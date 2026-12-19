@@ -1,6 +1,6 @@
 // 3D view: printer model, printed lines (as solid 3D lines with light and shade), and playback.
 import * as THREE from '../vendor/three.bundle.min.js';
-import { PrinterModel } from './printer-model.js';
+import { PrinterModel, spinRotors } from './printer-model.js';
 import { FEATURES } from './features.js';
 
 const FEATURE_COLORS = FEATURES.map((f) => new THREE.Color(f.color));
@@ -125,6 +125,7 @@ export class Viewer {
       this.model = new PrinterModel(size, () => this.render());
       this.scene.add(this.model.root);
       this.buildGrid();
+      if (this.fans) this.model.setFans(this.fans);
     }
     this.endstopsAt = s.endstop.slice();
     if (s.safeZHome) { this.zPinXY = s.safeZHome.slice(); this.model.setZEndstopXY(...s.safeZHome); }
@@ -459,6 +460,29 @@ export class Viewer {
     this.pause();
     this.time = t0;
     this.play(false);
+  }
+
+  // Fan speeds 0..1 { part, hotend, ctrl }: the fan rotors turn and the part fan shows its air.
+  // While a fan is on, the view is drawn about 24 times a second (12 on phones); all off: no extra drawing.
+  setFans(f) {
+    this.fans = { ...(this.fans || {}), ...f };
+    this.model.setFans(this.fans);
+    if (!this.model.fansOn() || this._fanRaf) { this.render(); return; }
+    const step = matchMedia && matchMedia('(pointer: coarse)').matches ? 1000 / 12 : 1000 / 24;
+    let last = performance.now();
+    const tick = (now) => {
+      if (!this.model.fansOn()) { this._fanRaf = 0; this.render(); return; }
+      this._fanRaf = requestAnimationFrame(tick);
+      if (now - last < step) return;
+      const dt = Math.min(0.2, (now - last) / 1000);
+      last = now;
+      const seen = this.onScreen && this.container.offsetParent !== null || this.cams.some((c) => c.onScreen);
+      if (!seen) return;
+      this.model.animateFans(dt);
+      if (this.stillRotors) spinRotors(this.stillRotors, this.model.fanSpeed, dt); // Cosmetics: Trident / V0
+      this.render();
+    };
+    this._fanRaf = requestAnimationFrame(tick);
   }
 
   setTravelVisible(v) { this.showTravel = v; if (this.otherLines) this.otherLines.visible = v; this.render(); }

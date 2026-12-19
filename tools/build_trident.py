@@ -9,6 +9,8 @@
 import sys, json, re, struct, gzip
 import numpy as np
 import trimesh
+sys.path.insert(0, __import__('os').path.dirname(__file__))
+from fan_rotor import split_fan
 
 src, out = sys.argv[1], sys.argv[2]
 SIZE = int(sys.argv[3]) if len(sys.argv) > 3 else 250
@@ -18,7 +20,7 @@ info = {x['tag']: x for x in json.load(open(src + '/mesh.json'))}
 
 OTHER = '|'.join(str(x) for x in (250, 300, 350) if x != SIZE)
 SKIP = [r'/Tools:', r'_(' + OTHER + r')(_x2)?:\d+$', r'/skirt_corner_[ab](_x2)?:', r'/z_carriage_(left|right|rear):',
-        r'Foam Tape', r'Mini12864 Assembly:\d+$', r'/Panel:\d+$']
+        r'Foam Tape', r'Mini12864 Assembly:\d+$', r'/Panel:\d+$', r'/Rubber Foot:\d+$']
 
 
 def leaf_of(n):
@@ -42,10 +44,16 @@ def material(n):
     if re.search(r'PTFE(?!_Holder)', leaf): return 'ptfe'
     if re.search(r'Octopus$|Raspberry Pi|PCB$|pcb$|Mini12864 Screen|adxl345', leaf): return 'pcb'
     if re.search(r'Fan$|4010|5015|6020', leaf): return 'fan'
+    # Stealthburner LEDs: [c]_ diffuser is clear, [o]_ carrier and mask are opaque (black)
+    if re.search(r'(?i)^led_diffuser$', leaf): return 'ptfe'
+    if re.search(r'(?i)^(led_carrier|led_diffuser_mask)$', leaf): return 'hw'
     if re.search(r'^(221-41|8008:|8009:|c-3-|Fuse|Switch|JR Mains|Main Relay|Kill Button|Jog|Contacts|Plunger|Spring|'
                  r'Omron|Panasonic|GE5C|Rubber Foot|Bed heater|Thermal Fuse|Ring Terminal|JST|M\d|circlip|Needle|'
                  r'LED_Diffuser$|SOLID|Lever|PRODUCT_NAME|Din_Mount Foam|Heat)', leaf): return 'hw'
-    if leaf.startswith('[a]'): return 'thaccent' if th else 'accent'
+    # Accent parts the CAD does not name "[a]_" (print files: Voron-Trident Panels/ptfe_rear_plate/[a]_exhaust_grill,
+    # Skirt/[a]_keystone_blank_insert; Voron-Stealthburner Clockwork2.5 [a]_guidler_a/b, [a]_latch, [a]_latch_shuttle, [a]_pcb_spacer)
+    if re.search(r'(?i)^(Exhaust Grill|Keystone Blank(_\d+)?|Guilder_[AB]|Latch|Shuttle|PCB_Spacer)$', leaf) or leaf.startswith('[a]'):
+        return 'thaccent' if th else 'accent'
     return 'thmain' if th else 'primary'
 
 
@@ -101,7 +109,15 @@ for key in data.files:
     if key[0] != 'v': continue
     tag = int(key[1:]); n = info[tag]['name']
     if any(re.search(s, n) for s in SKIP): continue
-    buckets.setdefault(material(n), []).append((place(n, data[key].astype(np.float64)), data['f%d' % tag]))
+    m = material(n); v = place(n, data[key].astype(np.float64)); f = data['f%d' % tag]
+    if m == 'fan':
+        # fans: the turning part is its own sub mesh "rotor:<kind>:<n>" (the simulator / Cosmetics spin it).
+        # 5015 blower = part cooling fan, 4010 = hotend fan, 6020 = electronics bay fans (skirt)
+        kind = 'part' if '5015' in n else 'hotend' if '4010' in n else 'ctrl' if '6020' in n else 'other'
+        (rv, rf), (v, f) = split_fan(v, f)
+        nr = sum(1 for k in buckets if k.startswith('rotor:%s:' % kind))
+        buckets['rotor:%s:%d' % (kind, nr)] = [(rv, rf)]
+    buckets.setdefault(m, []).append((v, f))
 
 # place: bed centre at x/y 175 (like the 2.4 view), frame bottom near z -130
 allv = np.concatenate([v for parts in buckets.values() for v, _ in parts])
@@ -110,14 +126,14 @@ shift = np.array([175 - (lo[0] + hi[0]) / 2, 175 - (lo[1] + hi[1]) / 2, -130 - l
 print('bbox', np.round(lo), np.round(hi), 'shift', np.round(shift))
 
 TARGET = {'glass': 2000, 'panel': 3000, 'frame': 60000, 'belt': 6000, 'steel': 15000, 'motor': 20000, 'chain': 15000,
-          'alu': 30000, 'pei': 2000, 'ptfe': 6000, 'pcb': 12000, 'fan': 8000, 'hw': 20000,
-          'accent': 50000, 'primary': 90000, 'thmain': 25000, 'thaccent': 10000}
+          'alu': 30000, 'pei': 2000, 'ptfe': 6000, 'pcb': 12000, 'fan': 14000, 'hw': 20000,
+          'accent': 50000, 'primary': 90000, 'thmain': 35000, 'thaccent': 30000}
 buf = bytearray(b'VSM1'); buf += struct.pack('<I', len(buckets)); total = 0
 for mname, parts in buckets.items():
     vs, fs, base = [], [], 0
     for v, f in parts: vs.append(v + shift); fs.append(f + base); base += len(v)
     mesh = trimesh.Trimesh(np.concatenate(vs), np.concatenate(fs), process=True)
-    t = TARGET.get(mname, 10000)
+    t = TARGET.get(mname, 2500 if mname.startswith('rotor:') else 10000)
     if len(mesh.faces) > t:
         try: mesh = mesh.simplify_quadric_decimation(face_count=t, aggression=7)
         except Exception as e: print('decimate failed', mname, e)

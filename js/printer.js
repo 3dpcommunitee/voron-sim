@@ -76,6 +76,34 @@ export class VirtualPrinter {
     };
   }
 
+  // Speeds (0..1) of the fans, with the rules of Klipper:
+  //   [fan] (part cooling): M106 / M107.
+  //   [heater_fan]: on while its heater has a target, or is hotter than heater_temp (50 C).
+  //   [controller_fan]: on while the motors are on or its heater has a target; after that it
+  //   stays on for idle_timeout seconds (30 s). nowMs: a wall clock time, for that timeout.
+  // st: { e, et, b, bt, fan } (live values or a point of the history). Returns
+  // { part, hotend, ctrl, byName: { 'heater_fan hotend_fan': 1, ... } }.
+  fanSpeeds(st, nowMs = Date.now()) {
+    const h = { extruder: [st.e, st.et], heater_bed: [st.b, st.bt] };
+    const out = { part: st.fan || 0, hotend: 0, ctrl: 0, byName: {} };
+    for (const f of this.s.autoFans || []) {
+      let v = 0;
+      if (f.type === 'heater_fan') {
+        v = f.heaters.some((n) => h[n] && (h[n][1] > 0 || h[n][0] > f.heaterTemp)) ? f.speed : 0;
+        out.hotend = Math.max(out.hotend, v);
+      } else {
+        this.ctrlSeen = this.ctrlSeen || {};
+        const active = this.motorsOn || f.heaters.some((n) => h[n] && h[n][1] > 0);
+        if (active) this.ctrlSeen[f.name] = nowMs;
+        const last = this.ctrlSeen[f.name];
+        v = active ? f.speed : last !== undefined && nowMs - last < f.idleTimeout * 1000 ? f.idleSpeed : 0;
+        out.ctrl = Math.max(out.ctrl, v);
+      }
+      out.byName[f.type + ' ' + f.name] = Math.min(v, f.maxPower);
+    }
+    return out;
+  }
+
   advanceTime(dt) {
     if (dt <= 0) return;
     // step in pieces so long waits still give a smooth temperature curve

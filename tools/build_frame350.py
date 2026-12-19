@@ -30,7 +30,7 @@ def material(n):
         return 'panel'
     if re.search(r'HFSB|Extrusion', n) and ('=>' in n.split('/')[-1] or 'Extrusions' in n and 'T-nut' not in n):
         return 'frame'
-    if re.search(r'Belt(?! Cover| Clamp| Drive|_Cover|_Guard)|Belt Loop', leaf): return 'belt'
+    if re.search(r'Belt(?! Cover| Clamp| Drive| Tensioner|_Cover|_Guard)|Belt Loop', leaf): return 'belt'
     if re.search(r'MGN|DIN3 Rail|Shaft', leaf): return 'steel'
     if re.search(r'NEMA|Stepper', leaf): return 'motor'
     if re.search(r'GT2|625 2RS|F695|Pulley|Idler(?! [AB] (Top|Bottom))|Meanwell|Fuse', leaf) and 'Idler A' not in leaf and 'Idler B' not in leaf: return 'alu'
@@ -39,13 +39,21 @@ def material(n):
     if re.search(r'6020|Impeller|Filter Element', leaf): return 'fan'
     if 'Front_Skirt_Logo' in leaf: return 'logo'   # own mesh, not simplified (sharp letters)
     # Printed parts follow the Voron-2 STL names: files with "[a]_" are accent color, the rest primary.
-    if re.search(r'^(Belt_Guard|Tensioner [AB]|Cable Cover|D2F_Endstop_Pod|Hall Effect Endstop Pod|Exhaust Grill|'
-                 r'60mm_exhaust_fan_grill|Exhaust Mount|Fan Grill|Chain Retainer Bracket|chain_retainer_bracket|'
-                 r'XY Cable Chain Bridge|Z Belt Clamp|Base Plate|Z Tensioner|Kill Button)', leaf):
+    # CAD name -> print file (VoronDesign/Voron-2 STLs/):
+    #   Tensioner A/B -> Gantry/Front_Idlers/[a]_tensioner_left/right; Belt Tensioner -> Z_Drive/[a]_belt_tensioner_a/b;
+    #   Base Plate -> Z_Drive/[a]_z_drive_baseplate_a/b; Z Belt Clamp -> Gantry/[a]_z_belt_clip_lower/upper;
+    #   Z Tensioner -> Z_Idlers/[a]_z_tensioner_9mm (6mm: superseded, also [a]); Belt_Guard, Fan Grill (+ Retainer) -> Skirts/[a]_*;
+    #   Cable Cover -> AB_Drive_Units/[a]_cable_cover; Chain Retainer Bracket -> [a]_z_chain_retainer_bracket;
+    #   endstop pods, XY cable bridges -> XY_Joints/[a]_*; Exhaust Filter Assembly: 60mm_exhaust_fan_grill ->
+    #   [a]_exhaust_fan_grill, Exhaust Mount -> [a]_exhaust_filter_mount, Rear Cover -> [a]_filter_access_cover,
+    #   but Exhaust Grill -> exhaust_filter_grill and Exhaust Housing -> exhaust_filter_housing are primary (no [a]).
+    if re.search(r'^(Belt_Guard|Tensioner [AB]|Belt Tensioner|Cable Cover|D2F_Endstop_Pod|Hall Effect Endstop Pod|'
+                 r'60mm_exhaust_fan_grill|Exhaust Mount|Rear Cover|Fan Grill|Chain Retainer Bracket|chain_retainer_bracket|'
+                 r'XY Cable Chain Bridge|Z Belt Clamp|Base Plate|Z Tensioner|Keystone Blank)', leaf):
         return 'accent'
     # bought parts (not printed): connectors, switches, inlet, relay, SD card, corner brackets, PCBs
     if re.search(r'^(221-415|800[89]:|BSP Bowden|IEC GS|KW10|Main Relay|SD$|SOLID$|Switch$|c-3-|90deg Corner|'
-                 r'Octopus$|VORONDESIGN_XY-Endstop|Rear Cover)', leaf):
+                 r'Octopus$|VORONDESIGN_XY-Endstop|Kill Button)', leaf):
         return 'hw'
     return 'primary'
 

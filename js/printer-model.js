@@ -35,41 +35,46 @@ const M = {
 M.thMain = M.black.clone(); // toolhead printed parts (main / accent)
 M.thAccent = M.red.clone();
 // Stealthburner + Clockwork 2.5 printed pieces (tools/build_stealthburner.py names them "p:<id>").
-// With "split toolhead" on, each piece has its own color (key 'sb_<id>'); off, main / accent.
+// With "split toolhead" on, each piece has its own color (key 'sb_<id>'); off, main / accent / opaque.
+// The default of each piece follows the official STL file names (VoronDesign/Voron-Stealthburner STLs/README.md):
+// "[a]_" = accent, "[o]_" = opaque (light must not go through: black is usual), no prefix = main (base) color.
+// The X carriage frames and the umbilical / chain anchor come from the printer repo (Voron-2): main color.
 export const SB_PIECES = [
-  ['body', 'Main body (shroud)', 'main'],
-  ['front', 'Printhead front', 'main'],
-  ['rear', 'Printhead rear', 'main'],
-  ['ledcarrier', 'LED carrier and mask', 'main'],
-  ['xcarriage', 'X carriage', 'main'],
-  ['cwbody', 'Clockwork main body', 'main'],
-  ['motorplate', 'Clockwork motor plate', 'main'],
-  ['cover', 'Cable cover', 'main'],
-  ['anchor', 'Umbilical / chain anchor', 'main'],
-  ['guidler', 'Guidler', 'accent'],
-  ['latch', 'Latch', 'accent'],
-  ['shuttle', 'Shuttle', 'accent'],
-  ['small', 'PCB spacer and filament sensor brackets', 'accent'],
+  ['body', 'Main body (top shroud) [a]', 'accent'],          // [a]_stealthburner_main_body.stl
+  ['front', 'Printhead front', 'main'],                      // stealthburner_printhead_revo_voron_front.stl
+  ['rear', 'Printhead rear', 'main'],                        // stealthburner_printhead_revo_voron_rear_cw2.stl
+  ['ledcarrier', 'LED carrier and diffuser mask [o]', 'opaque'], // [o]_stealthburner_LED_carrier / _LED_diffuser_mask
+  ['xcarriage', 'X carriage frames', 'main'],                // Voron-2 x_frame_V2TR_MGN12_left / right
+  ['cwbody', 'Clockwork main body', 'main'],                 // main_body_ecas04.stl
+  ['motorplate', 'Clockwork motor plate', 'main'],           // motor_plate.stl
+  ['cover', 'Cable cover', 'main'],                          // cable_cover.stl
+  ['anchor', 'Umbilical / chain anchor', 'main'],            // cable_anchor_umbilical.stl
+  ['guidler', 'Guidler [a]', 'accent'],                      // [a]_guidler_a / _b
+  ['latch', 'Latch [a]', 'accent'],                          // [a]_latch.stl
+  ['shuttle', 'Latch shuttle [a]', 'accent'],                // [a]_latch_shuttle.stl
+  ['small', 'PCB spacer and hall effect brackets [a]', 'accent'], // [a]_pcb_spacer, [a]_hall_effect_bracket
 ];
-M.sb = Object.fromEntries(SB_PIECES.map(([id, , d]) => [id, (d === 'accent' ? M.thAccent : M.thMain).clone()]));
+export const SB_OPAQUE = '#1b1c1f'; // start color of the "[o]_" pieces: black, so the LED light stays inside
+const sbBaseMat = (d) => (d === 'accent' ? M.thAccent : d === 'opaque' ? M.hw : M.thMain);
+M.sb = Object.fromEntries(SB_PIECES.map(([id, , d]) => [id, sbBaseMat(d).clone()]));
 let sbSplit = null; // the last split choice: null = off
 function syncPieces() {
   for (const [id, , d] of SB_PIECES) {
     const v = sbSplit && sbSplit['sb_' + id];
     if (v && /^#[0-9a-f]{6}$/i.test(v)) M.sb[id].color.set(v);
-    else M.sb[id].color.copy(d === 'accent' ? M.thAccent.color : M.thMain.color);
+    else M.sb[id].color.copy(sbBaseMat(d).color);
   }
 }
 
 // Cosmetics: the colors people can change. Printed parts follow the Voron-2 STL names
 // ("[a]_" files are accent, the rest primary). Values are '#rrggbb'.
 export const COSMETIC_PARTS = [
-  ['primary', 'Printed parts (primary)', 'Most printed parts: skirts, A/B drives, XY joints, Z drives, Z joints, idlers, clips, brackets'],
-  ['accent', 'Printed parts (accent)', 'Voron "[a]_" files: belt tensioners and guards, Z belt clips, Z drive base plates, fan grills, endstop pods, cable cover, logo'],
-  ['thMain', 'Toolhead (main)', 'Stealthburner and Clockwork printed body. Tick "Split toolhead" for a color for each piece'],
-  ['thAccent', 'Toolhead (accent)', 'Clockwork accent parts: guidler, latch, shuttle, PCB spacer, filament sensor brackets'],
-  ['frame', 'Extrusions (frame)', '2020 aluminium extrusions: black or silver are common'],
-  ['rail', 'Linear rails', 'MGN9 / MGN12 rails: steel, or black (DLC / coated)'],
+  ['primary', 'Printed parts (primary)', 'Print files with no "[a]_" in the name: skirts, A/B drives, front idlers, XY joints, Z drives, Z joints, Z idler brackets, door hinges and handles, panel clips, exhaust housing and grill'],
+  ['accent', 'Printed parts (accent)', 'Voron "[a]_" print files: front idler and Z belt tensioners, Z drive base plates, Z belt clips, belt guards, skirt fan grills, endstop pods, A drive cable cover, cable bridges, exhaust fan grill, filter mounts and cover. Also the front skirt logo'],
+  ['thMain', 'Toolhead (main)', 'Stealthburner printhead front and rear, Clockwork body, motor plate, cable cover, X carriage. Tick "Split toolhead" for a color for each piece'],
+  ['thAccent', 'Toolhead (accent)', 'Stealthburner main body (top shroud), Clockwork guidler, latch, latch shuttle, PCB spacer, hall effect brackets'],
+  ['frame', 'Extrusions (frame)', '2020 extrusions (V2.4, Trident) or 1515 (V0): black or silver are common'],
+  ['rail', 'Linear rails', 'MGN12 / MGN9 (V2.4, Trident) or MGN7 / MGN9 (V0): steel, or black (DLC / coated)'],
   ['motor', 'Stepper motors', 'Motor cases'],
   ['panel', 'Opaque panels', 'Back and bottom panels (ACM / Dibond)'],
 ];
@@ -161,6 +166,80 @@ function extrusion(a, b, size = 20) {
   return m;
 }
 
+// ---- fans. The CAD fan meshes have their turning part (rotor) as an own sub mesh "rotor:<fan>:<n>"
+// (tools/fan_rotor.py). <fan>: part = part cooling fan ([fan], M106 / M107), hotend = hotend fan
+// ([heater_fan hotend_fan]), ctrl = electronics bay fans ([controller_fan controller_fan]).
+// The rotor turns around its own centre, on its thinnest axis. The mesh files are shared by all
+// models (cache), so the geometry is not changed: a pivot group at the centre holds the mesh.
+const FAN_RPS = { part: 3.2, hotend: 2.6, ctrl: 2.2 }; // turns a second shown at 100% (a real fan is too fast to see)
+function rotorPivot(name, geo, mat, list) {
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  const bb = geo.boundingBox, c = bb.getCenter(new THREE.Vector3()), s = bb.getSize(new THREE.Vector3());
+  const axis = s.x <= s.y && s.x <= s.z ? new THREE.Vector3(1, 0, 0) : s.y <= s.z ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1);
+  const pivot = new THREE.Group();
+  pivot.position.copy(c);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(-c.x, -c.y, -c.z);
+  mesh.name = 'cad-' + name;
+  pivot.add(mesh);
+  list.push({ kind: name.split(':')[1], pivot, axis, angle: Math.random() * 6 });
+  return pivot;
+}
+
+// Turn rotors for dt seconds at the fan speeds { part, hotend, ctrl } (0..1).
+export function spinRotors(list, speed, dt) {
+  for (const r of list) {
+    const v = speed[r.kind] || 0;
+    if (v <= 0.01) continue;
+    r.angle = (r.angle + dt * v * (FAN_RPS[r.kind] || 2) * Math.PI * 2) % (Math.PI * 2);
+    r.pivot.quaternion.setFromAxisAngle(r.axis, r.angle);
+  }
+}
+
+// Air from the part cooling fan: two see-through cones from the Stealthburner duct exits to the
+// nozzle, with moving streaks. Only shown while the part fan is on (brighter at higher speed).
+function streakTexture() {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas'); c.width = 64; c.height = 256;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, 64, 256);
+  let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 26; i++) {
+    const x = rnd() * 64, y = rnd() * 256, h = 30 + rnd() * 70, w = 1.5 + rnd() * 2.5;
+    const gr = g.createLinearGradient(0, y, 0, y + h);
+    gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(x, y, w, h);
+    if (y + h > 256) g.fillRect(x, y - 256, w, h); // wrap: the texture repeats
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+function airMaterial() {
+  // additive blending (2 = THREE.AdditiveBlending): light streaks that show on dark and light parts
+  return new THREE.MeshBasicMaterial({ color: 0x7cc8ff, map: streakTexture(), transparent: true, opacity: 0,
+    depthWrite: false, side: THREE.DoubleSide, blending: 2 });
+}
+// one air cone from `from` to `to` (narrow end r0 at `from`)
+function airCone(mat, from, to, r0, r1) {
+  const len = from.distanceTo(to);
+  const geo = new THREE.CylinderGeometry(r0, r1, len, 20, 1, true);
+  const m = new THREE.Mesh(geo, mat);
+  m.position.copy(from).add(to).multiplyScalar(0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), to.clone().sub(from).normalize());
+  m.renderOrder = 11;
+  return m;
+}
+function makeAirflow() {
+  const grp = new THREE.Group();
+  const mat = airMaterial();
+  // duct exits of the Stealthburner (nozzle tip = 0,0,0), left and right of the nozzle, a little to the front
+  for (const sx of [-1, 1]) grp.add(airCone(mat, new THREE.Vector3(sx * 19, -9, 9), new THREE.Vector3(-sx * 7, 2, -1.5), 2.2, 8));
+  grp.visible = false;
+  grp.userData.mat = mat;
+  return grp;
+}
+
 M.pei.map = peiTexture();
 if (!M.pei.map) M.pei.color.setHex(0x80838b);
 
@@ -176,6 +255,8 @@ export class PrinterModel {
     this.thMain = M.thMain; // toolhead print colors (main / accent), see setCosmetics
     this.thAccent = M.thAccent;
     this.cad = false;
+    this.rotors = [];                         // turning fan parts (see rotorPivot)
+    this.fanSpeed = { part: 0, hotend: 0, ctrl: 0 };
     this.build();
     this.loadCad();
   }
@@ -191,7 +272,10 @@ export class PrinterModel {
         ptfe: M.ptfe, led: this.ledMat,
       };
       const th = new THREE.Group();
-      for (const [name, geo] of Object.entries(sb)) th.add(new THREE.Mesh(geo, name.startsWith('p:') ? (M.sb[name.slice(2)] || this.thMain) : (mats[name] || M.black)));
+      for (const [name, geo] of Object.entries(sb)) {
+        if (name.startsWith('rotor:')) { th.add(rotorPivot(name, geo, M.fan, this.rotors)); continue; }
+        th.add(new THREE.Mesh(geo, name.startsWith('p:') ? (M.sb[name.slice(2)] || this.thMain) : (mats[name] || M.black)));
+      }
       this.toolheadSimple.visible = false;
       this.toolhead.add(th);
       const plate = new THREE.Mesh(bed.bed, M.bed);
@@ -224,6 +308,7 @@ export class PrinterModel {
       const group = (set) => {
         const grp = new THREE.Group();
         for (const [name, geo] of Object.entries(set)) {
+          if (name.startsWith('rotor:')) { grp.add(rotorPivot(name, geo, M.fan, this.rotors)); continue; }
           const mesh = new THREE.Mesh(geo, mats[name] || M.black);
           mesh.name = 'cad-' + name;
           if (name === 'glass') { mesh.renderOrder = 10; this.glassMeshes.push(mesh); }
@@ -237,6 +322,14 @@ export class PrinterModel {
       this.xEndstopBox.position.set(398 - d, -12, -30);
       this.yEndstopBox.position.set(398 - d, 418 - d, -8);
       this.cadStatic = group(st); this.root.add(this.cadStatic);
+      // air of the electronics bay fans (right skirt): into the bay, to the controller
+      for (const r of this.rotors) {
+        if (r.kind !== 'ctrl') continue;
+        const c = r.pivot.position, dir = r.axis.clone().multiplyScalar(c.x > X / 2 ? -1 : 1);
+        const cone = airCone(this.ctrlAir.userData.mat, c.clone().addScaledVector(dir, 8), c.clone().addScaledVector(dir, 75), 24, 30);
+        this.ctrlAir.add(cone);
+      }
+      this.cadStatic.add(this.ctrlAir);
       const plate = nameplate(173 - d / 2);
       if (plate) this.cadStatic.add(plate);
       delete ga.belt; // the CAD belts are fixed in one place: use moving belts (makeBelts)
@@ -457,6 +550,11 @@ export class PrinterModel {
     this.toolhead = new THREE.Group();
     this.toolheadSimple = this.makeToolhead();
     this.toolhead.add(this.toolheadSimple);
+    this.airflow = makeAirflow();
+    this.toolhead.add(this.airflow);
+    this.ctrlAir = new THREE.Group();          // filled when the CAD frame is loaded
+    this.ctrlAir.userData.mat = airMaterial();
+    this.ctrlAir.visible = false;
     g.add(this.toolhead);
 
     this.setPosition(X / 2, Y / 2, 30);
@@ -550,6 +648,25 @@ export class PrinterModel {
   }
 
   setLed(hex) { this.ledMat.emissive.setHex(hex); this.ledMat.color.setHex(hex); }
+
+  // Fan speeds 0..1: { part, hotend, ctrl }. Missing keys keep their value.
+  setFans(f) {
+    for (const k of Object.keys(this.fanSpeed)) if (f && Number.isFinite(f[k])) this.fanSpeed[k] = Math.max(0, Math.min(1, f[k]));
+    const p = this.fanSpeed.part, c = this.fanSpeed.ctrl;
+    this.airflow.visible = p > 0.01;
+    this.airflow.userData.mat.opacity = 0.25 + 0.5 * p;
+    this.ctrlAir.visible = c > 0.01;
+    this.ctrlAir.userData.mat.opacity = 0.12 + 0.18 * c;
+  }
+  fansOn() { return Object.values(this.fanSpeed).some((v) => v > 0.01); }
+  // turn the rotors for dt seconds (called by the viewer while a fan is on)
+  animateFans(dt) {
+    spinRotors(this.rotors, this.fanSpeed, dt);
+    for (const [g, v] of [[this.airflow, this.fanSpeed.part], [this.ctrlAir, this.fanSpeed.ctrl]]) {
+      const map = g.visible && g.userData.mat.map;
+      if (map) map.offset.y = (map.offset.y + dt * (0.6 + 1.6 * v)) % 1;
+    }
+  }
 }
 
 // Other Voron printers for the Cosmetics page (still models, same color groups).
@@ -572,9 +689,11 @@ export async function loadStillPrinter(id) {
     fan: M.fan, accent: M.red, primary: M.black, thmain: M.thMain, thaccent: M.thAccent, hw: M.hw, pcb: M.pcb,
     panel: M.panel, glass: M.glass, pei: M.bed };
   const grp = new THREE.Group();
-  grp.userData.glass = []; grp.userData.panel = [];
+  grp.userData.glass = []; grp.userData.panel = []; grp.userData.rotors = [];
   for (const [name, geo] of Object.entries(set)) {
+    if (name.startsWith('rotor:')) { grp.add(rotorPivot(name, geo, M.fan, grp.userData.rotors)); continue; }
     const mesh = new THREE.Mesh(geo, mats[name] || M.black);
+    mesh.name = 'still-' + name;
     if (name === 'glass') { mesh.renderOrder = 10; grp.userData.glass.push(mesh); }
     if (name === 'panel') grp.userData.panel.push(mesh);
     grp.add(mesh);

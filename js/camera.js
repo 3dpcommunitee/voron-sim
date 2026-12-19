@@ -157,6 +157,15 @@ async function standalone() {
       if (!params.get('toolhead')) { try { const c = JSON.parse(localStorage.getItem('voronsim.cosmetics') || 'null'); if (c) viewer.model.setCosmetics(c); } catch { /* ignore */ } }
       else viewer.model.setToolheadColors(params.get('toolhead'));
     }
+    // fans (Klipper's own speeds): the rotors turn, the part fan shows its air
+    const fs = {};
+    if (st.fan && 'speed' in st.fan) fs.part = st.fan.speed;
+    for (const [k, val] of Object.entries(st)) {
+      if (!val || !('speed' in val)) continue;
+      if (k.startsWith('heater_fan ')) fs.hotend = val.speed;
+      else if (k.startsWith('controller_fan ')) fs.ctrl = val.speed;
+    }
+    if (Object.keys(fs).length) viewer.setFans(fs);
     if (st.print_stats) {
       if ('state' in st.print_stats) state = st.print_stats.state;
       if ('filename' in st.print_stats && st.print_stats.filename !== file) { file = st.print_stats.filename; loadFile(file); }
@@ -168,7 +177,9 @@ async function standalone() {
     ws.onopen = () => {
       msg.textContent = '';
       ws.send(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'printer.objects.subscribe', params: { objects: {
-        motion_report: ['live_position'], toolhead: ['axis_maximum'], virtual_sdcard: ['file_position'], print_stats: ['filename', 'state'] } } }));
+        motion_report: ['live_position'], toolhead: ['axis_maximum'], virtual_sdcard: ['file_position'], print_stats: ['filename', 'state'],
+        // the stock fan names of the kit printer.cfg (Klipper leaves out names it does not have)
+        fan: ['speed'], 'heater_fan hotend_fan': ['speed'], 'controller_fan controller_fan': ['speed'] } } }));
     };
     ws.onmessage = (ev) => {
       const m = JSON.parse(ev.data);

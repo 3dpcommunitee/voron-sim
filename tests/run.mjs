@@ -52,6 +52,29 @@ test('kit size configs are the kit printer.cfg at each size (tools: node tests/r
     assert.equal(fs.readFileSync(f, 'utf8'), setV24Size(kit, n).text, `kit/config/sizes/printer-${n}.cfg is old`);
   }
 });
+test('fans follow the Klipper rules (part fan M106/M107, hotend fan, controller fan + idle timeout)', () => {
+  const p = newPrinter();
+  const st = (o = {}) => ({ e: 25, et: 0, b: 25, bt: 0, fan: p.fan, ...o });
+  let f = p.fanSpeeds(st(), 0);
+  assert.deepEqual([f.part, f.hotend, f.ctrl], [0, 0, 0]);
+  p.runLine('M106 S128');
+  assert.ok(Math.abs(p.fanSpeeds(st(), 0).part - 128 / 255) < 1e-9);
+  p.runLine('M107');
+  assert.equal(p.fanSpeeds(st(), 0).part, 0);
+  // hotend fan: on with a target, or above heater_temp (50 C)
+  assert.equal(p.fanSpeeds(st({ et: 200 }), 0).hotend, 1);
+  assert.equal(p.fanSpeeds(st({ e: 60 }), 0).hotend, 1);
+  assert.equal(p.fanSpeeds(st({ e: 45 }), 0).hotend, 0);
+  // controller fan: motors on, or the bed (its heater) has a target; then 30 s more
+  p.runLine('M17');
+  assert.equal(p.fanSpeeds(st(), 1000).ctrl, 1);
+  p.runLine('M84');
+  assert.equal(p.fanSpeeds(st(), 20000).ctrl, 1);
+  assert.equal(p.fanSpeeds(st(), 32000).ctrl, 0);
+  assert.equal(p.fanSpeeds(st({ bt: 60 }), 40000).ctrl, 1);
+  assert.deepEqual(Object.keys(p.fanSpeeds(st(), 0).byName).sort(), ['controller_fan controller_fan', 'heater_fan hotend_fan']);
+});
+
 test('position_endstop out of range', () => {
   const e = errorsOf(DEFAULT_CONFIG.replace('position_endstop: 350\nposition_max: 350', 'position_endstop: 360\nposition_max: 350'));
   assert.ok(e.some((m) => m.includes("position_endstop in section 'stepper_x' must be between")));

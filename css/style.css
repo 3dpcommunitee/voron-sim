@@ -130,6 +130,12 @@ main { padding: 12px; flex: 1; }
 .sliders label { display: grid; grid-template-columns: 120px 1fr 52px; align-items: center; gap: 10px; margin: 6px 0; font-size: 13px; }
 .sliders span { display: flex; gap: 6px; align-items: center; color: var(--muted); }
 .sliders b { font-family: var(--mono); font-weight: 500; text-align: right; }
+/* fan on / off list (Miscellaneous card) */
+.fan-states { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 2px 0 8px; font-size: 12px; }
+.fan-states .fan-state { display: inline-flex; gap: 5px; align-items: center; color: var(--muted); }
+.fan-states .fan-state i { width: 8px; height: 8px; border-radius: 50%; background: #555a63; forced-color-adjust: none; }
+.fan-states .fan-state.on i { background: #3ecf6a; box-shadow: 0 0 6px #3ecf6a; }
+.fan-states .fan-state.on { color: inherit; }
 
 /* viewer */
 .viewer-card .canvas { height: min(62vh, 640px); min-height: 320px; position: relative; background: #121212; }
