@@ -1,0 +1,268 @@
+// COPY of js/printer-model.js for the mockups (own three.js bundle, orange/blue colors,
+// less metal so it looks right with no environment map in the dark chamber).
+// 3D model of a Voron 2.4 350. The Stealthburner toolhead and the bed plate are meshes made
+// from the official Voron CAD files (GPL-3, see models/README.md). The rest is basic shapes.
+// If the mesh files do not load, basic shapes are used for everything.
+// Units are mm. Z is up. Nozzle tip position = (x, y, z) in printer coordinates.
+// A Voron 2.4 has a "flying gantry": the bed does not move. The gantry moves in Z,
+// the X beam moves in Y on the gantry, and the toolhead moves in X on the X beam.
+import * as THREE from '../vendor/three.mock.min.js';
+import { loadVsm } from './model-loader.js';
+
+const MODEL_URL = new URL('../../models/', import.meta.url).href;
+
+const M = {
+  frame: new THREE.MeshStandardMaterial({ color: 0x3a3e46, metalness: 0.15, roughness: 0.55 }),
+  frameEdge: new THREE.MeshStandardMaterial({ color: 0x2a2e36, metalness: 0.15, roughness: 0.5 }),
+  rail: new THREE.MeshStandardMaterial({ color: 0xb8bec8, metalness: 0.45, roughness: 0.3 }),
+  bed: new THREE.MeshStandardMaterial({ color: 0x8d96a3, metalness: 0.35, roughness: 0.4 }),
+  pei: new THREE.MeshStandardMaterial({ color: 0x9c7a3c, metalness: 0.15, roughness: 0.85 }),
+  black: new THREE.MeshStandardMaterial({ color: 0x24262b, metalness: 0.1, roughness: 0.55 }),
+  red: new THREE.MeshStandardMaterial({ color: 0x1f6fe0, metalness: 0.05, roughness: 0.45 }), // accent: blue (like Crash's printer)
+  main: new THREE.MeshStandardMaterial({ color: 0xff8226, metalness: 0.05, roughness: 0.45 }), // main: orange
+  motor: new THREE.MeshStandardMaterial({ color: 0x2b2f36, metalness: 0.3, roughness: 0.45 }),
+  brass: new THREE.MeshStandardMaterial({ color: 0xc9a24a, metalness: 0.5, roughness: 0.3 }),
+  alu: new THREE.MeshStandardMaterial({ color: 0xc6ccd4, metalness: 0.4, roughness: 0.35 }),
+  sock: new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.7 }),
+  brush: new THREE.MeshStandardMaterial({ color: 0x8a6a3a, roughness: 0.95 }),
+  belt: new THREE.MeshStandardMaterial({ color: 0x0c0c0c, roughness: 0.9 }),
+  fan: new THREE.MeshStandardMaterial({ color: 0x18191c, metalness: 0.2, roughness: 0.6 }),
+  ptfe: new THREE.MeshStandardMaterial({ color: 0xe8e8e8, roughness: 0.5 }),
+};
+
+function box(w, d, h, mat, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, d, h), mat);
+  m.position.set(x, y, z);
+  return m;
+}
+function cyl(r, h, mat, axis = 'z', seg = 24) {
+  const g = new THREE.CylinderGeometry(r, r, h, seg);
+  if (axis === 'z') g.rotateX(Math.PI / 2);
+  if (axis === 'x') g.rotateZ(Math.PI / 2);
+  return new THREE.Mesh(g, mat);
+}
+// 2020 extrusion from point a to point b (axis aligned)
+function extrusion(a, b, size = 20) {
+  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const m = box(Math.abs(d[0]) || size, Math.abs(d[1]) || size, Math.abs(d[2]) || size, M.frame,
+    (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+  return m;
+}
+
+export class PrinterModel {
+  constructor(size = [350, 350, 310], onChange = null) {
+    this.size = size;
+    this.onChange = onChange;
+    this.root = new THREE.Group();
+    this.endstopMats = {};
+    this.cad = false;
+    this.build();
+    this.loadCad();
+  }
+
+  // Replace the basic-shape toolhead and bed plate with the real Voron meshes.
+  async loadCad() {
+    const [X, Y] = this.size;
+    try {
+      const [sb, bed] = await Promise.all([
+        loadVsm(MODEL_URL + 'stealthburner.vsm.gz'), loadVsm(MODEL_URL + 'bed350.vsm.gz')]);
+      const mats = {
+        black: M.main, red: M.red, fan: M.fan, metal: M.alu, steel: M.rail, motor: M.motor,
+        ptfe: M.ptfe, led: this.ledMat,
+      };
+      const th = new THREE.Group();
+      for (const [name, geo] of Object.entries(sb)) th.add(new THREE.Mesh(geo, mats[name] || M.black));
+      this.toolheadSimple.visible = false;
+      this.toolhead.add(th);
+      const plate = new THREE.Mesh(bed.bed, M.bed);
+      plate.scale.set((X + 6) / 355, (Y + 6) / 355, 1);
+      plate.position.set(X / 2, Y / 2 - 2, -0.6);
+      this.bedSimple.visible = false;
+      this.bedGroup.add(plate);
+      this.cad = true;
+      if (this.onChange) this.onChange();
+    } catch (e) {
+      console.warn('Voron CAD meshes not loaded, using basic shapes:', e);
+    }
+  }
+
+  build() {
+    const [X, Y, Zmax] = this.size;
+    const g = this.root;
+    // ---- frame: corners near the Z belts (gantry_corners -60,-10 and X+60, Y+70)
+    const x0 = -80, x1 = X + 80, y0 = -30, y1 = Y + 90;
+    const zb = -150, zt = Zmax + 130;
+    this.frame = new THREE.Group();
+    for (const [x, y] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1]]) this.frame.add(extrusion([x, y, zb], [x, y, zt]));
+    for (const z of [zb, -40, zt]) {
+      this.frame.add(extrusion([x0, y0, z], [x1, y0, z]));
+      this.frame.add(extrusion([x0, y1, z], [x1, y1, z]));
+      this.frame.add(extrusion([x0, y0, z], [x0, y1, z]));
+      this.frame.add(extrusion([x1, y0, z], [x1, y1, z]));
+    }
+    // Z motors (4, at the bottom corners) and belts up to the gantry
+    this.zBelts = [];
+    for (const [x, y] of [[x0 + 25, y0 + 25], [x0 + 25, y1 - 25], [x1 - 25, y1 - 25], [x1 - 25, y0 + 25]]) {
+      const motor = box(42, 42, 48, M.motor, x, y, zb + 40);
+      this.frame.add(motor);
+      const belt = box(9, 2, 1, M.belt, x, y - 18, 0);
+      this.frame.add(belt);
+      this.zBelts.push({ mesh: belt, bottom: zb + 64 });
+    }
+    g.add(this.frame);
+
+    // ---- bed (fixed)
+    const bed = new THREE.Group();
+    this.bedSimple = box(X + 6, Y - 4, 8, M.bed, X / 2, (Y - 4) / 2, -4.6);
+    bed.add(this.bedSimple);
+    this.bedGroup = bed;
+    bed.add(box(X, Y - 8, 0.6, M.pei, X / 2, (Y - 8) / 2 + 1, -0.3));
+    // bed support extrusions
+    bed.add(extrusion([60, -10, -30], [60, Y + 30, -30]));
+    bed.add(extrusion([X - 60, -10, -30], [X - 60, Y + 30, -30]));
+    for (const x of [60, X - 60]) bed.add(extrusion([x, Y / 2, -40], [x, Y / 2, -30]));
+    g.add(bed);
+
+    // ---- Z endstop pin (behind the bed, at safe_z_home position)
+    this.zPin = new THREE.Group();
+    const zMat = new THREE.MeshStandardMaterial({ color: 0xc9a24a, emissive: 0x000000, metalness: 0.6, roughness: 0.4 });
+    this.endstopMats.z = zMat;
+    const pin = cyl(3.5, 12, zMat);
+    pin.position.set(0, 0, -6.5);
+    this.zPin.add(pin);
+    this.zPin.add(box(16, 16, 20, M.black, 0, 6, -22));
+    g.add(this.zPin);
+
+    // ---- purge bucket and brush (behind the bed, left side)
+    this.bucket = new THREE.Group();
+    const bucketBody = box(40, 16, 22, M.black, 0, 0, -9);
+    this.bucket.add(bucketBody);
+    this.bucket.add(box(36, 12, 2, new THREE.MeshStandardMaterial({ color: 0x3d2b1f, roughness: 1 }), 0, 0, 1.5));
+    this.brush = new THREE.Group();
+    this.brush.add(box(42, 8, 8, M.red, 0, 0, -6));
+    for (let i = 0; i < 14; i++) this.brush.add(box(2, 6, 4, M.brush, -19 + i * 3, 0, 0));
+    g.add(this.bucket, this.brush);
+
+    // ---- gantry (moves in Z)
+    this.gantry = new THREE.Group();
+    const gx0 = -50, gx1 = X + 50, gy0 = -20, gy1 = Y + 60;
+    this.gantry.add(extrusion([gx0, gy0, 0], [gx1, gy0, 0]));
+    this.gantry.add(extrusion([gx0, gy1, 0], [gx1, gy1, 0]));
+    this.gantry.add(extrusion([gx0, gy0, 0], [gx0, gy1, 0]));
+    this.gantry.add(extrusion([gx1, gy0, 0], [gx1, gy1, 0]));
+    // Y rails on top of the side extrusions
+    this.gantry.add(box(9, gy1 - gy0 - 30, 6, M.rail, gx0, (gy0 + gy1) / 2, 13));
+    this.gantry.add(box(9, gy1 - gy0 - 30, 6, M.rail, gx1, (gy0 + gy1) / 2, 13));
+    // A/B motors at the rear corners
+    for (const x of [gx0, gx1]) {
+      this.gantry.add(box(56, 56, 22, M.red, x, gy1 + 10, 18));
+      const mot = box(42, 42, 48, M.motor, x, gy1 + 10, 53);
+      this.gantry.add(mot);
+    }
+    // front idlers
+    for (const x of [gx0, gx1]) this.gantry.add(box(36, 30, 22, M.red, x, gy0 - 4, 18));
+    // Y endstop (rear right, on the B drive side)
+    const yMat = new THREE.MeshStandardMaterial({ color: 0x4a5058, emissive: 0x000000 });
+    this.endstopMats.y = yMat;
+    this.gantry.add(box(12, 6, 10, yMat, gx1 - 16, gy1 - 8, 22));
+    this.gantryBottomOffset = 51; // X beam centre above the nozzle tip (from the Stealthburner CAD)
+    g.add(this.gantry);
+
+    // ---- X beam (moves in Y on the gantry)
+    this.xBeam = new THREE.Group();
+    this.xBeam.add(extrusion([gx0, 0, 0], [gx1, 0, 0]));
+    this.xBeam.add(box(gx1 - gx0 - 40, 8, 12, M.rail, (gx0 + gx1) / 2, -14, 0));
+    for (const x of [gx0, gx1]) this.xBeam.add(box(40, 44, 30, M.red, x, 0, 12));
+    const xMat = new THREE.MeshStandardMaterial({ color: 0x4a5058, emissive: 0x000000 });
+    this.endstopMats.x = xMat;
+    this.xBeam.add(box(6, 12, 10, xMat, gx1 - 24, -12, 14));
+    this.gantry.add(this.xBeam);
+
+    // ---- Stealthburner style toolhead (moves in X on the beam)
+    this.toolhead = new THREE.Group();
+    this.toolheadSimple = this.makeToolhead();
+    this.toolhead.add(this.toolheadSimple);
+    g.add(this.toolhead);
+
+    this.setPosition(X / 2, Y / 2, 30);
+    this.placeFixed();
+  }
+
+  makeToolhead() {
+    const t = new THREE.Group();
+    // nozzle + heater block
+    const nozzle = new THREE.Mesh(new THREE.ConeGeometry(3.2, 6, 18), M.brass);
+    nozzle.geometry.rotateX(-Math.PI / 2);
+    nozzle.position.set(0, 0, 3);
+    t.add(nozzle);
+    t.add(box(16, 20, 11, M.sock, 0, 2, 11.5));
+    t.add(cyl(11, 14, M.alu, 'z', 20).translateZ(24));
+    // main body
+    t.add(box(56, 38, 66, M.main, 0, 6, 52));
+    const front = cyl(28, 66, M.black, 'z', 32);
+    front.scale.set(1, 0.55, 1);
+    front.position.set(0, -12, 52);
+    t.add(front);
+    // logo LED window and nozzle LEDs
+    this.ledMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.9 });
+    const logo = new THREE.Mesh(new THREE.CircleGeometry(10, 6), this.ledMat);
+    logo.rotation.x = Math.PI / 2;
+    logo.position.set(0, -28, 62);
+    t.add(logo);
+    for (const x of [-12, 12]) {
+      const l = box(6, 2, 3, this.ledMat, x, -24, 22);
+      t.add(l);
+    }
+    // part cooling ducts (red accents)
+    for (const s of [-1, 1]) {
+      const duct = box(14, 30, 26, M.red, s * 24, 2, 24);
+      duct.rotation.y = s * 0.35;
+      t.add(duct);
+    }
+    // extruder (Clockwork style) and motor on the back
+    t.add(box(50, 40, 30, M.black, 0, 6, 100));
+    t.add(box(52, 4, 30, M.red, 0, -14, 100));
+    const em = cyl(18, 22, M.motor, 'y', 24);
+    em.position.set(0, 36, 100);
+    t.add(em);
+    // X carriage behind
+    t.add(box(46, 14, 44, M.red, 0, 30, 48));
+    return t;
+  }
+
+  placeFixed() {
+    const [X, Y] = this.size;
+    this.setZEndstopXY(233, Y);
+    this.bucket.position.set(45, Y + 6, 0);
+    this.brush.position.set(100, Y, 0);
+    this.setZEndstopTop(-0.5);
+  }
+
+  setZEndstopXY(x, y) { this.zPin.position.x = x; this.zPin.position.y = y; }
+  setZEndstopTop(z) { this.zPin.position.z = z; }
+  setCleanArea(bucketX, brushStart, brushEnd, brushY, brushZ) {
+    this.bucket.position.set(bucketX, brushY + 6, 0);
+    this.brush.position.set((brushStart + brushEnd) / 2, brushY, brushZ - 1);
+    this.brush.scale.x = Math.max(0.3, Math.abs(brushEnd - brushStart) / 40);
+  }
+
+  setPosition(x, y, z) {
+    this.toolhead.position.set(x, y, z);
+    this.gantry.position.z = z + this.gantryBottomOffset;
+    this.xBeam.position.y = y + 52;
+    for (const b of this.zBelts) {
+      const top = this.gantry.position.z;
+      b.mesh.scale.z = Math.max(1, top - b.bottom);
+      b.mesh.position.z = (top + b.bottom) / 2;
+    }
+  }
+
+  setEndstops(x, y, z) {
+    const on = (m, v) => { m.emissive.setHex(v ? 0x22ff66 : 0x000000); m.emissiveIntensity = v ? 1 : 0; };
+    on(this.endstopMats.x, x); on(this.endstopMats.y, y); on(this.endstopMats.z, z);
+  }
+
+  setLed(hex) { this.ledMat.emissive.setHex(hex); this.ledMat.color.setHex(hex); }
+}
+
+export { M as MATERIALS };

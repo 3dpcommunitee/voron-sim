@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="MOCKUP of the Community Printer: a real Voron 2.4 350 that the community feeds, votes on and watches 24/7.">
+<meta name="theme-color" content="#121212">
+<title>Community Printer (mockup)</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/mock.css">
+</head>
+<body>
+<svg class="defs" aria-hidden="true">
+  <symbol id="i-live" viewBox="0 0 24 24"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11z"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 24 24"><path d="M3 6h12v2H3zm0 5h12v2H3zm0 5h8v2H3zm14-3v-3h2v3h3v2h-3v3h-2v-3h-3v-2z"/></symbol>
+  <symbol id="i-spool" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4a6 6 0 1 1 0 12 6 6 0 0 1 0-12zm0 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 3 4 13h5v8h6v-8h5z"/></symbol>
+  <symbol id="i-money" viewBox="0 0 24 24"><path d="M11.8 10.9c-2.3-.6-3-1.2-3-2.1 0-1.1 1-1.9 2.7-1.9 1.8 0 2.4.8 2.5 2.1h2.2c-.1-1.7-1.1-3.3-3.2-3.8V3h-3v2.2c-1.9.4-3.5 1.7-3.5 3.6 0 2.3 1.9 3.5 4.7 4.1 2.5.6 3 1.5 3 2.4 0 .7-.5 1.8-2.7 1.8-2.1 0-2.9-.9-3-2.1H6.3c.1 2.2 1.8 3.5 3.7 3.9V21h3v-2.2c1.9-.4 3.5-1.5 3.5-3.6 0-2.9-2.5-3.9-4.7-4.3z"/></symbol>
+  <symbol id="i-gallery" viewBox="0 0 24 24"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3 3.5-4.5 4.5 6H5z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2zm0-8h-2V7h2z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 1 3 5v6c0 5.5 3.8 10.7 9 12 5.2-1.3 9-6.5 9-12V5zm-2 16-4-4 1.4-1.4 2.6 2.6 6.6-6.6L18 9z"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21.4 10.6 20C5.4 15.4 2 12.3 2 8.5 2 5.4 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.4 22 8.5c0 3.8-3.4 6.9-8.6 11.5z"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M7 2v11h3v9l7-12h-4l4-8z"/></symbol>
+  <symbol id="i-temp" viewBox="0 0 24 24"><path d="M15 13V5a3 3 0 0 0-6 0v8a5 5 0 1 0 6 0zm-3-9a1 1 0 0 1 1 1v3h-2V5a1 1 0 0 1 1-1z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><path d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zm-6 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm3.1-9H8.9V6a3.1 3.1 0 0 1 6.2 0z"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7zm-2-4h2V7h3V5H5zm12 7h-3v2h5v-5h-2zM14 5v2h3v3h2V5z"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.7 7.6 1 12c1.7 4.4 6 7.5 11 7.5s9.3-3.1 11-7.5c-1.7-4.4-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></symbol>
+</svg>
+
+<div class="alarm-bar" id="alarm-bar" hidden>SAFETY ALARM: smoke found. Home Assistant cut the printer power. The print is stopped. A moderator is on the way. (Demo test)</div>
+<div class="mockbar">MOCKUP. Sample data only. No real money moves. The camera is a simulation, not a real printer.</div>
+
+<header class="top">
+  <a class="brand" href="#live"><img src="../favicon.svg" alt=""><span><b>Community Printer</b><small id="pname">Voron 2.4 350</small></span></a>
+  <span class="live-pill"><i></i>LIVE</span>
+  <span class="viewers"><svg><use href="#i-eye"/></svg><b id="viewers">128</b> watching</span>
+  <div class="top-right">
+    <span class="fuel mini" id="fuel-mini"></span>
+    <button class="btn primary" data-donate="general"><svg><use href="#i-heart"/></svg><span>Feed the printer</span></button>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <a href="#live" data-page="live" class="active"><svg><use href="#i-live"/></svg>Live</a>
+  <a href="#queue" data-page="queue"><svg><use href="#i-queue"/></svg>Print queue</a>
+  <a href="#filament" data-page="filament"><svg><use href="#i-spool"/></svg>Filament</a>
+  <a href="#upgrades" data-page="upgrades"><svg><use href="#i-up"/></svg>Upgrades</a>
+  <a href="#funds" data-page="funds"><svg><use href="#i-money"/></svg>Funds</a>
+  <a href="#gallery" data-page="gallery"><svg><use href="#i-gallery"/></svg>Done prints</a>
+  <a href="#build" data-page="build"><svg><use href="#i-live"/></svg>Build stream</a>
+  <a href="#supporters" data-page="supporters"><svg><use href="#i-heart"/></svg>Supporters</a>
+  <a href="#about" data-page="about"><svg><use href="#i-info"/></svg>About and rules</a>
+  <a href="#mod" data-page="mod" class="mod-tab"><svg><use href="#i-shield"/></svg>Moderator</a>
+</nav>
+
+<main>
+<!-- ================= LIVE ================= -->
+<section class="page" id="page-live">
+  <div class="donor-banner" data-dm hidden>
+    <svg><use href="#i-heart"/></svg>
+    <div><b>Donor month: day <span data-dm-day>12</span> of 30.</b> For the first month after the build, only supporters send and vote on prints. A gift of any size makes you a supporter. Supporters use the checked queue only, never raw G-code.</div>
+    <span class="dm-who" data-dm-who></span>
+  </div>
+  <div class="live-grid">
+    <div class="cam-col">
+      <div class="cam card" id="cam">
+        <canvas id="cam-canvas"></canvas>
+        <div class="cam-ts" id="cam-ts">2026-12-18 00:00:00AM</div>
+        <div class="cam-tl"><span class="rec"></span><span id="cam-name">Chamber (front)</span></div>
+        <div class="cam-loading" id="cam-loading">Loading the camera...</div>
+        <div class="cam-tools">
+          <select id="cam-view" aria-label="Camera">
+            <option value="front">Chamber (front)</option>
+            <option value="top">Top (overview)</option>
+            <option value="nozzle">Nozzle cam</option>
+          </select>
+          <select id="cam-speed" aria-label="Demo speed" title="Demo speed. The real camera is always 1x.">
+            <option value="1">1x (real)</option>
+            <option value="10">10x</option>
+            <option value="60" selected>60x (demo)</option>
+            <option value="300">300x</option>
+          </select>
+          <button class="icon-btn" id="cam-full" title="Full screen" aria-label="Full screen"><svg><use href="#i-full"/></svg></button>
+        </div>
+        <div class="toast-zone" id="toasts"></div>
+        <div class="cam-alarm" id="cam-alarm" hidden><b>SAFETY STOP</b><span>Smoke found. Power is off. Moderators are told.</span><small>TEST (mockup)</small></div>
+      </div>
+
+      <div class="status-grid">
+        <div class="card">
+          <div class="card-h"><svg><use href="#i-info"/></svg>Status <span class="chip ok" id="st-chip">Printing</span><span class="lock" title="Viewers can not control the printer"><svg><use href="#i-lock"/></svg>View only</span></div>
+          <div class="st-body">
+            <img class="st-thumb" id="st-thumb" alt="">
+            <div class="st-main">
+              <div class="st-file" id="st-file">3DBenchy</div>
+              <div class="st-sub" id="st-sub">Voted by 212 people. Sent by mira_k.</div>
+              <div class="bar big"><i id="st-bar"></i></div>
+              <div class="st-row"><span id="st-pct">0%</span><span id="st-left">-</span></div>
+            </div>
+          </div>
+          <table class="kv">
+            <tr><th>Layer</th><td id="st-layer">-</td><th>Height</th><td id="st-z">-</td></tr>
+            <tr><th>Elapsed</th><td id="st-elapsed">-</td><th>Total</th><td id="st-total">-</td></tr>
+            <tr><th>Filament</th><td id="st-fil">-</td><th>Speed</th><td id="st-speed">-</td></tr>
+            <tr><th>Position</th><td id="st-pos" colspan="3">-</td></tr>
+          </table>
+        </div>
+        <div class="card">
+          <div class="card-h"><svg><use href="#i-temp"/></svg>Temperatures</div>
+          <table class="temps">
+            <thead><tr><th>Name</th><th>Power</th><th>Actual</th><th>Target</th></tr></thead>
+            <tbody id="temps"></tbody>
+          </table>
+          <svg class="tchart" id="tchart" viewBox="0 0 300 70" preserveAspectRatio="none"></svg>
+          <div class="fans" id="fans"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><svg><use href="#i-shield"/></svg>Safety and air (Home Assistant) <span class="chip ok" id="mon-chip">All OK</span><span class="right muted" id="mon-time"></span></div>
+        <div class="mon-grid" id="mon-grid"></div>
+        <p class="muted fine">If smoke or heat is found, Home Assistant cuts power with the smart plug, Klipper stops, the auto extinguisher is ready, and moderators get an alert. The UPS keeps Klipper and Home Assistant on for a safe stop.</p>
+      </div>
+    </div>
+
+    <aside class="side-col">
+      <div class="card feed">
+        <div class="card-h"><svg><use href="#i-heart"/></svg>Feed the printer</div>
+        <div class="fuel-row" id="fuel-power"></div>
+        <div class="fuel-row" id="fuel-fil"></div>
+        <div class="feed-btns">
+          <button class="btn" data-donate="power"><svg><use href="#i-bolt"/></svg>Power</button>
+          <button class="btn" data-donate="filament"><svg><use href="#i-spool"/></svg>Filament</button>
+          <button class="btn" data-donate="upgrades"><svg><use href="#i-up"/></svg>Upgrades</button>
+        </div>
+        <a class="small-link" href="#funds">See where every dollar goes</a>
+      </div>
+      <div class="card next">
+        <div class="card-h"><svg><use href="#i-queue"/></svg>Up next <a class="right small-link" href="#queue">Vote</a></div>
+        <ol class="next-list" id="next-list"></ol>
+      </div>
+      <div class="card chat" id="chat-card">
+        <div class="card-h"><svg><use href="#i-chat"/></svg>Community chat <span class="right muted" id="chat-count"></span></div>
+        <div class="chat-log" id="chat-log" aria-live="polite"></div>
+        <form class="chat-form" id="chat-form">
+          <input id="chat-name" class="chat-name" placeholder="name" maxlength="16" aria-label="Your name">
+          <input id="chat-in" placeholder="Say something nice..." maxlength="200" autocomplete="off" aria-label="Message">
+          <button class="btn primary" type="submit">Send</button>
+        </form>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ================= QUEUE ================= -->
+<section class="page" id="page-queue" hidden>
+  <div class="page-h">
+    <h1>Print queue</h1>
+    <p>Vote for the next print. The file with the most votes prints next. You get <b>one free vote a day</b> for each file. Votes can not be bought.</p>
+  </div>
+  <div class="donor-banner" data-dm hidden>
+    <svg><use href="#i-heart"/></svg>
+    <div><b>Donor month: day <span data-dm-day>12</span> of 30.</b> For the first month after the build, only supporters send and vote on prints. A gift of any size makes you a supporter. Supporters use the checked queue only, never raw G-code.</div>
+    <span class="dm-who" data-dm-who></span>
+  </div>
+
+  <div class="two">
+    <div>
+      <div class="card">
+        <div class="card-h">Now printing</div>
+        <div class="q-now" id="q-now"></div>
+      </div>
+      <div class="card">
+        <div class="card-h">Waiting (checked files only) <span class="right muted" id="q-total"></span></div>
+        <div class="q-list" id="q-list"></div>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <div class="card-h"><svg><use href="#i-upload"/></svg>Send a model</div>
+        <div class="drop" id="drop">
+          <svg><use href="#i-upload"/></svg>
+          <p><b>Drop an STL or 3MF file here</b><br>or <label class="link">choose a file<input type="file" id="file-in" accept=".stl,.3mf" hidden></label></p>
+          <p class="muted">G-code files are not accepted. The server makes the G-code with the locked community profile.</p>
+        </div>
+        <div id="upload-sim"></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><svg><use href="#i-shield"/></svg>How a file gets to the printer</div>
+        <ol class="pipeline" id="pipeline"></ol>
+      </div>
+      <div class="card">
+        <div class="card-h">My files</div>
+        <div id="my-subs"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= FILAMENT ================= -->
+<section class="page" id="page-filament" hidden>
+  <div class="page-h">
+    <h1>Filament</h1>
+    <p>Vote on the next spool. Give money to the filament fund. When a spool is fully paid, the top voted spool is bought.</p>
+  </div>
+  <div class="two wide-left">
+    <div class="card">
+      <div class="card-h">Vote for the next spool</div>
+      <div class="fil-grid" id="fil-grid"></div>
+    </div>
+    <div>
+      <div class="card">
+        <div class="card-h"><svg><use href="#i-spool"/></svg>On the shelf</div>
+        <div id="spools"></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><svg><use href="#i-money"/></svg>Filament fund</div>
+        <div class="big-num" id="fil-fund"></div>
+        <p class="muted" id="fil-note"></p>
+        <button class="btn primary block" data-donate="filament"><svg><use href="#i-heart"/></svg>Give to filament</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= UPGRADES ================= -->
+<section class="page" id="page-upgrades" hidden>
+  <div class="page-h">
+    <h1>Upgrades</h1>
+    <p>Upvote the upgrades you want. Give money to one upgrade, or to the upgrade fund (it goes to the top voted upgrade). Every part is shown here when it is ordered and installed.</p>
+  </div>
+  <div class="up-filter" id="up-filter">
+    <button class="chip-btn active" data-f="all">All</button>
+    <button class="chip-btn" data-f="Funding">Funding</button>
+    <button class="chip-btn" data-f="Ordered">Ordered</button>
+    <button class="chip-btn" data-f="Installed">Installed</button>
+    <button class="chip-btn" data-f="Idea">Ideas</button>
+    <span class="right muted" id="up-fund"></span>
+  </div>
+  <div class="up-list" id="up-list"></div>
+  <div class="card">
+    <div class="card-h">Suggest an upgrade</div>
+    <form class="suggest" id="suggest-form">
+      <input id="sg-name" placeholder="Upgrade name (example: Bed fans)" maxlength="60" required>
+      <input id="sg-cost" placeholder="Cost in $" inputmode="decimal" maxlength="7">
+      <input id="sg-why" placeholder="Why is it good for the printer?" maxlength="140">
+      <button class="btn" type="submit">Suggest</button>
+    </form>
+    <p class="muted">A moderator looks at each idea before it shows here.</p>
+  </div>
+</section>
+
+<!-- ================= FUNDS ================= -->
+<section class="page" id="page-funds" hidden>
+  <div class="page-h">
+    <h1>Funds</h1>
+    <p>All money in and all money out. Every buy has a receipt. Nothing is hidden.</p>
+  </div>
+  <div class="card goal" id="goal"></div>
+  <div class="card"><div class="card-h">What the crowdfund pays for (safety first)</div><div class="table-wrap"><table class="ledger" id="build"></table></div></div>
+  <div class="pools" id="pools"></div>
+  <div class="two">
+    <div class="card">
+      <div class="card-h">Money in and out, by month</div>
+      <svg class="mchart" id="mchart" viewBox="0 0 420 200"></svg>
+      <div class="legend"><span><i class="lg-in"></i>In</span><span><i class="lg-out"></i>Out</span></div>
+    </div>
+    <div class="card">
+      <div class="card-h">What it costs to run</div>
+      <table class="kv costs">
+        <tr><th>Power (6.1 kWh a day)</th><td>$0.86 a day</td></tr>
+        <tr><th>Filament (about 120 g a day)</th><td>$2.58 a day</td></tr>
+        <tr><th>Hosting (small cloud server)</th><td>$6.20 a month</td></tr>
+        <tr><th>Wear parts (nozzles, belts, PEI)</th><td>about $8 a month</td></tr>
+        <tr><th>Filters (carbon, HEPA)</th><td>about $6 a month</td></tr>
+        <tr class="sum"><th>Total</th><td>about $124 a month</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-h">Ledger <span class="right"><button class="btn small" id="csv">Download CSV</button></span></div>
+    <div class="table-wrap"><table class="ledger" id="ledger"></table></div>
+  </div>
+</section>
+
+<!-- ================= GALLERY ================= -->
+<section class="page" id="page-gallery" hidden>
+  <div class="page-h">
+    <h1>Done prints</h1>
+    <p>Every print the community voted for. Good prints and failed prints. Each week one print carries the supporter names.</p>
+  </div>
+  <div class="gal-grid" id="gal-grid"></div>
+</section>
+
+<!-- ================= BUILD STREAM ================= -->
+<section class="page" id="page-build" hidden>
+  <div class="page-h">
+    <h1>Build stream <span class="chip warn">Supporters only</span></h1>
+    <p>The printer is built live on stream for supporters. Then it is calibrated, tested for 24 hours, and the safety gear is tested. Then donor month starts. <i>(Mockup: this page shows the time before launch. The Live page shows the time after launch.)</i></p>
+  </div>
+  <div class="two wide-left">
+    <div>
+      <div class="card">
+        <div class="card-h"><svg><use href="#i-live"/></svg>Live build <span class="right muted" id="bs-state"></span></div>
+        <div class="bs-player" id="bs-player"></div>
+      </div>
+      <div class="card">
+        <div class="card-h">Past streams</div>
+        <div id="bs-vods"></div>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <div class="card-h">Build log <span class="right muted" id="bl-pct"></span></div>
+        <div class="bar ok"><i id="bl-bar"></i></div>
+        <ol class="buildlog" id="buildlog"></ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= SUPPORTERS ================= -->
+<section class="page" id="page-supporters" hidden>
+  <div class="page-h">
+    <h1>Supporters</h1>
+    <p>Thank you! These people pay for the printer, the safety gear, power and filament. Gift amounts are never shown. You can stay anonymous.</p>
+  </div>
+  <div class="sup-top">
+    <div class="pool"><div class="lbl">Supporters</div><div class="pamt" id="sup-total"></div><div class="sub2" id="sup-anon"></div></div>
+    <div class="card sup-weekly" id="sup-weekly"></div>
+  </div>
+  <div class="card">
+    <div class="card-h"><svg><use href="#i-heart"/></svg>Supporters wall <span class="right"><button class="btn small primary" data-donate="general">Become a supporter</button></span></div>
+    <div class="wall" id="wall"></div>
+  </div>
+</section>
+
+<!-- ================= ABOUT ================= -->
+<section class="page" id="page-about" hidden>
+  <div class="page-h">
+    <h1>About and rules</h1>
+    <p>A real Voron 2.4 350 that the community owns together. You watch it 24/7, you feed it with donations, you vote on what it prints, what filament it uses and what upgrades it gets.</p>
+  </div>
+  <div class="two">
+    <div>
+      <div class="card">
+        <div class="card-h">How it works</div>
+        <ol class="how">
+          <li><b>Build.</b> The printer is built live on stream for supporters. Then it is calibrated and tested.</li>
+          <li><b>Donor month.</b> For the first month, supporters pick and queue the prints.</li>
+          <li><b>Watch.</b> The camera is on 24/7. The status panel shows the real numbers from Klipper (through Moonraker).</li>
+          <li><b>Feed.</b> Give money for power, filament, upgrades or general costs. You choose the pool.</li>
+          <li><b>Vote.</b> Vote on the next print, the next spool and the next upgrade.</li>
+          <li><b>Send.</b> Send your own model. It is checked by the server, the simulator and a person.</li>
+          <li><b>Code.</b> The web page and the printer config are open source. Send a pull request on GitHub.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <div class="card-h"><svg><use href="#i-heart"/></svg>What supporters get</div>
+        <ul class="rules" id="perks"></ul>
+        <p class="muted fine">All of these cost $0, so all the money goes to the printer. No mailed rewards, no paid features, no extra votes for more money. Gifts are not tax-deductible.</p>
+      </div>
+      <div class="card">
+        <div class="card-h">Rules</div>
+        <ul class="rules" id="rules"></ul>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <div class="card-h"><svg><use href="#i-shield"/></svg>Safety</div>
+        <ul class="safety" id="safety"></ul>
+      </div>
+      <div class="card">
+        <div class="card-h">The printer</div>
+        <table class="kv" id="printer-kv"></table>
+        <p><a class="link" href="../">Try the free simulator of this printer</a> (edit printer.cfg, run G-code, real Klipper and Mainsail in your browser).</p>
+      </div>
+      <div class="card">
+        <div class="card-h">Security (how the real site keeps the printer safe)</div>
+        <ul class="sec">
+          <li>The public page never talks to the printer. It talks to a small server that only reads status from Moonraker.</li>
+          <li>Moonraker and Mainsail are on the local network only, behind a firewall. Only moderators reach them, through a VPN.</li>
+          <li>The camera stream goes through the server (one stream out, many viewers), so the home internet is not overloaded.</li>
+          <li>Payments go to a payment company (GoFundMe, Kickstarter, Ko-fi or Stripe). This site never sees card numbers.</li>
+          <li>Chat has a word filter, slow mode and moderators who can mute.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= MODERATOR ================= -->
+<section class="page" id="page-mod" hidden>
+  <div class="page-h">
+    <h1>Moderator view <span class="chip warn">Only for moderators</span></h1>
+    <p>This is what a moderator sees after login. Viewers do not see this page on the real site.</p>
+  </div>
+  <div class="two">
+    <div>
+      <div class="card">
+        <div class="card-h">Files to look at <span class="right muted" id="mod-count"></span></div>
+        <div id="mod-list"></div>
+      </div>
+      <div class="card">
+        <div class="card-h">Chat tools</div>
+        <div class="mod-chat">
+          <label class="sw"><input type="checkbox" id="dm-toggle"> Donor month (only supporters send and vote)</label>
+          <label class="sw"><input type="checkbox" checked> Word filter</label>
+          <label class="sw"><input type="checkbox"> Slow mode (1 message per 30 s)</label>
+          <label class="sw"><input type="checkbox"> Donors only chat</label>
+          <label class="sw"><input type="checkbox" checked> Hide links</label>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <div class="card-h"><svg><use href="#i-lock"/></svg>Printer control</div>
+        <p class="muted">These buttons go to Moonraker. Every press is saved in the log with your name.</p>
+        <div class="ctl-btns">
+          <button class="btn" data-mod="Pause">Pause</button>
+          <button class="btn" data-mod="Resume">Resume</button>
+          <button class="btn" data-mod="Cancel print">Cancel print</button>
+          <button class="btn" data-mod="Start next from queue">Start next from queue</button>
+          <button class="btn" data-mod="Lights on/off">Lights on/off</button>
+          <button class="btn danger" data-mod="EMERGENCY STOP">Emergency stop</button>
+          <button class="btn" id="alarm-test">Test smoke alarm (demo)</button>
+          <button class="btn" id="alarm-reset">Reset after alarm</button>
+          <button class="btn" id="finish-now">Demo: finish this print now</button>
+        </div>
+        <a class="small-link" href="../#mainsail">Open full Mainsail (moderators only)</a>
+      </div>
+      <div class="card">
+        <div class="card-h">Action log</div>
+        <ul class="log" id="mod-log"></ul>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  Mockup for the crowdfund. Open source (GPL-3.0). Printer model from the Voron Design CAD files (GPL-3.0). 3D: three.js (MIT).
+  Not made by or connected to Voron Design, Klipper or Mainsail.
+</footer>
+
+<!-- donate dialog -->
+<div class="modal" id="modal" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-h">
+    <button class="icon-btn close" id="dlg-close" aria-label="Close"><svg><use href="#i-x"/></svg></button>
+    <h2 id="dlg-h">Feed the printer</h2>
+    <div class="dlg-body" id="dlg-body">
+      <label>What is it for?</label>
+      <select id="dn-pool"></select>
+      <label>How much?</label>
+      <div class="amounts" id="amounts">
+        <button class="amt" data-v="1">$1</button><button class="amt active" data-v="5">$5</button>
+        <button class="amt" data-v="10">$10</button><button class="amt" data-v="25">$25</button>
+        <input id="dn-other" placeholder="Other" inputmode="decimal" maxlength="6" aria-label="Other amount">
+      </div>
+      <div class="dn-what" id="dn-what"></div>
+      <label>Your name in chat</label>
+      <input id="dn-name" placeholder="anon" maxlength="16">
+      <label>Message (optional)</label>
+      <input id="dn-msg" maxlength="80" placeholder="Go benchy go!">
+      <button class="btn primary block" id="dn-go"><svg><use href="#i-heart"/></svg><span>Give $5</span></button>
+      <p class="muted fine">MOCKUP: no money moves. On the real site this button opens the payment page (Ko-fi, Stripe, GoFundMe or Kickstarter). This site never sees card numbers.</p>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
