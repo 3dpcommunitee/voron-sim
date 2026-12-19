@@ -3,6 +3,7 @@
 // the OrcaSlicer source (js/orca/orca-data.js, made by tools/extract_orca.py).
 // The browser slicer (js/slicer/slicer.js) uses part of these options. toEngine() below lists them.
 import { OPTS, TABS, PRESETS, ORCA_REV } from './orca-data.js';
+import { openDialog as openOrcaDialog } from './dialog.js';
 
 export { OPTS, TABS, PRESETS, ORCA_REV };
 
@@ -450,7 +451,10 @@ export function presetSelect(conf, kind, onPick) {
 }
 
 // ---------------------------------------------------------------- settings dialog (Printer / Filament, like Orca's settings window)
-export function openDialog(conf, kind, { onClose } = {}) {
+// The settings windows are in js/orca/dialog.js (built like OrcaSlicer 2.5.4).
+export function openDialog(conf, kind, opts = {}) { return openOrcaDialog(conf, kind, opts); }
+// eslint-disable-next-line no-unused-vars
+function openDialogOld(conf, kind, { onClose } = {}) {
   const pages = TABS[kind];
   const back = el('div', 'odlg-back');
   const dlg = el('div', 'odlg');

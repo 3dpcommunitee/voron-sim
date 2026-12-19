@@ -112,6 +112,11 @@ def parse_print_config(path):
             else:
                 o['def'] = parse_default(d.group(1), d.group(2), d.group(4), o, consts)
         opts[key] = o
+    # filament_type gets its list from the material database (src/libslic3r/MaterialType.cpp)
+    mt = os.path.join(ROOT, 'src/libslic3r/MaterialType.cpp')
+    if 'filament_type' in opts and not opts['filament_type'].get('enum') and os.path.exists(mt):
+        names = re.findall(r'\{\s*"([^"]+)"\s*,\s*\d', open(mt, encoding='utf-8').read())
+        opts['filament_type']['enum'] = [[n, n] for n in names]
     # options made in loops / helper lambdas
     for key in ('print_plugin_config_overrides', 'printer_plugin_config_overrides', 'filament_plugin_config_overrides'):
         opts[key] = {'type': 'String', 'label': 'Capabilities', 'tip': 'Configuration for the plugin capabilities this preset uses, overriding the global Capabilities configuration. Stored as a raw JSON array and edited through the dialog behind the button, never typed in directly.', 'mode': 1, 'def': '', 'plugin': True}
