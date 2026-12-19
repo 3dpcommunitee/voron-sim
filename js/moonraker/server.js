@@ -227,6 +227,7 @@ export class MoonrakerSim {
       gcode_macro: {},
     });
     const sections = h.sections();
+    let fanSp = null;
     for (const name of this.objectNames()) {
       if (out[name]) continue;
       const base = name.split(/\s+/)[0];
@@ -238,10 +239,9 @@ export class MoonrakerSim {
         const sen = s.sensors.find((x) => x.name === rest);
         const t = sen ? h.sensorValue(sen, st, v.t) : 25;
         out[name] = { temperature: t, measured_min_temp: Math.min(t, 20), measured_max_temp: Math.max(t, 50) };
-      } else if (base === 'heater_fan') {
-        out[name] = { speed: st.e > 50 ? 1 : 0, rpm: null };
-      } else if (base === 'controller_fan') {
-        out[name] = { speed: p.motorsOn || st.bt > 0 || st.et > 0 ? 1 : 0, rpm: null };
+      } else if (base === 'heater_fan' || base === 'controller_fan') {
+        const fs = p.fanSpeeds ? (fanSp = fanSp || p.fanSpeeds(st)).byName : {};
+        out[name] = { speed: fs[name] !== undefined ? fs[name] : 0, rpm: null };
       } else if (base === 'quad_gantry_level') {
         out[name] = { applied: p.qglApplied };
       } else if (base === 'probe') {

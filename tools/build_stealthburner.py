@@ -6,6 +6,8 @@
 import sys, json, re, struct, gzip
 import numpy as np
 import trimesh
+sys.path.insert(0, __import__('os').path.dirname(__file__))
+from fan_rotor import split_rotor, fan_axis
 
 src, out = sys.argv[1], sys.argv[2]
 data = np.load(src + '/mesh.npz')
@@ -28,7 +30,11 @@ PIECES = [  # id, leaf name regex, triangle budget
 ]
 MATS = [  # material, leaf regex (non-printed); budget
     ('led', r'^(rgbw_led_pcb|LED_Diffuser)$', 3000),
-    ('fan', r'^(turbine \(1\)|bottom \(1\)|4010 Axial Fan)$', 6000),
+    # fans: the turning parts are own sub meshes "rotor:<fan>:<n>" (the simulator spins them):
+    # rotor:part = 5015 blower impeller (part cooling fan), rotor:hotend = 4010 hotend fan rotor
+    ('rotor:part:0', r'^turbine \(1\)$', 2500),
+    ('rotor:hotend:0', r'^4010 Axial Fan$', 2500),
+    ('fan', r'^(bottom \(1\)|4010 Axial Fan)$', 4000),
     ('ptfe', r'^PTFE Tube', 400),
     ('metal', r'^(Heatsink|V7_wo_fan.*|Revo Spring|Shaft-assembly.*|Direct_Drivegear.*|Part36|MR825.*)$', 6000),
     ('steel', r'^PRODUCT_NAME_\d+$', 5000),
@@ -54,7 +60,13 @@ for key in data.files:
         for m, rx, _ in MATS:
             if re.search(rx, leaf): grp = m; break
     if not grp: continue
-    buckets.setdefault(grp, []).append((data[key].astype(np.float64), data['f%d' % tag]))
+    v, f = data[key].astype(np.float64), data['f%d' % tag]
+    if leaf == '4010 Axial Fan':   # one solid: rotor (inside the round opening) + frame
+        ax, c, side = fan_axis(v)
+        (rv, rf), (v, f) = split_rotor(v, f, c, ax, 0.46 * side)
+        buckets.setdefault('rotor:hotend:0', []).append((rv, rf))
+        grp = 'fan'
+    buckets.setdefault(grp, []).append((v, f))
 
 budget = {'p:' + p: t for p, _, t in PIECES} | {m: t for m, _, t in MATS}
 missing = [g for g in budget if g not in buckets]

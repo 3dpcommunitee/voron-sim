@@ -546,10 +546,30 @@ function stateAt(t) {
   return h[lo];
 }
 
+// Fans in the 3D view (rotors turn, part fan air) and the on / off list in the Miscellaneous card.
+// The list is made here, so an old cached index.html works too.
+function showFans(f) {
+  if (viewer) viewer.setFans({ part: f.part, hotend: f.hotend, ctrl: f.ctrl });
+  let box = $('fan-states');
+  if (!box) {
+    const lab = $('sl-fan') && $('sl-fan').closest('label');
+    if (!lab) return;
+    box = document.createElement('div');
+    box.id = 'fan-states'; box.className = 'fan-states';
+    lab.after(box);
+  }
+  const row = (name, v, help) => `<span class="fan-state${v > 0.01 ? ' on' : ''}" title="${help}"><i></i>${name}: <b>${v > 0.01 ? (v < 0.995 ? Math.round(v * 100) + '%' : 'on') : 'off'}</b></span>`;
+  const html = row('Part fan', f.part, 'Part cooling fan on the toolhead: M106 S0-255 turns it on, M107 turns it off') +
+    row('Hotend fan', f.hotend, '[heater_fan hotend_fan]: on while the hotend has a target or is above 50 C') +
+    row('Electronics fans', f.ctrl, '[controller_fan]: on while the motors are on or the bed heater has a target, then 30 s more');
+  if (box.innerHTML !== html) box.innerHTML = html;
+}
+
 function refreshAll() {
   const chip = $('st-state');
   const banner = $('banner');
   if (!printer) {
+    showFans({ part: 0, hotend: 0, ctrl: 0 });
     chip.textContent = configErrors.length ? 'Error' : 'Off'; chip.className = 'chip bad';
     banner.hidden = !configErrors.length;
     $('banner-title').textContent = 'Klipper reports: ERROR';
@@ -578,6 +598,8 @@ function refreshAll() {
   // temps
   const st = stateAt(t);
   refreshTemps(st, t);
+  // fans: Klipper turns all fans off at a shutdown
+  showFans(printer.shutdown ? { part: 0, hotend: 0, ctrl: 0 } : printer.fanSpeeds(st));
   $('sl-fan-v').textContent = Math.round(st.fan * 100) + '%';
   if (document.activeElement !== $('sl-fan')) $('sl-fan').value = String(Math.round(st.fan * 100));
   drawChart(t);

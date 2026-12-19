@@ -739,6 +739,13 @@ export function printerSettings(sections) {
     bedMinTemp: g('heater_bed', 'min_temp', 0),
     bedMaxPower: g('heater_bed', 'max_power', 1),
     hasFan: sections.has('fan'),
+    // [heater_fan x] / [controller_fan x]: when Klipper turns them on (see Printer.fanSpeeds)
+    autoFans: [...sections.keys()].filter((n) => /^(heater_fan|controller_fan)\s/.test(n)).map((n) => ({
+      type: n.split(/\s+/)[0], name: n.split(/\s+/).slice(1).join(' '),
+      heaters: String(str(n, 'heater', 'extruder')).split(',').map((x) => x.trim()).filter(Boolean),
+      heaterTemp: g(n, 'heater_temp', 50), speed: g(n, 'fan_speed', 1), maxPower: g(n, 'max_power', 1),
+      idleTimeout: g(n, 'idle_timeout', 30), idleSpeed: g(n, 'idle_speed', g(n, 'fan_speed', 1)),
+    })),
     safeZHome: szh ? szh.split(',').map(Number) : null,
     safeZHop: g('safe_z_home', 'z_hop', 0),
     safeZSpeed: g('safe_z_home', 'speed', 50),

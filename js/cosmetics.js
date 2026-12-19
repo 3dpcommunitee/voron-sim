@@ -213,7 +213,7 @@ var still = null;
 const panelsStill = () => { if (still) { for (const m of still.userData.glass) m.visible = $('c-glass').checked; for (const m of still.userData.panel) m.visible = $('c-opaque').checked; viewer.render(); } };
 for (const [id, p] of Object.entries(COSMETIC_PRINTERS)) { const o = document.createElement('option'); o.value = id; o.textContent = p.name; $('c-printer').append(o); }
 async function pickPrinter(id) {
-  if (still) { viewer.scene.remove(still); still = null; }
+  if (still) { viewer.scene.remove(still); still = null; viewer.stillRotors = null; }
   const p = COSMETIC_PRINTERS[id];
   if (p.size) {
     // Voron 2.4 at this size: build the model again when the size changes
@@ -229,6 +229,7 @@ async function pickPrinter(id) {
   if (!p.size) {
     $('c-printer').disabled = true;
     try { still = await loadStillPrinter(id); if (still) viewer.scene.add(still); } catch (e) { toast('Could not load the model: ' + e.message); }
+    viewer.stillRotors = still ? still.userData.rotors : null;
     fitStill();
     $('c-printer').disabled = false;
     panelsStill();
@@ -246,5 +247,13 @@ $('c-glass').addEventListener('change', panels);
 $('c-opaque').addEventListener('change', panels);
 // the CAD frame loads after a moment: apply the panel choice then too
 setTimeout(panels, 1500); setTimeout(panels, 4000);
+// "Run the fans": the fans turn (part cooling, hotend and electronics bay fans) and the Voron 2.4
+// shows the air of the part cooling fan. Only to look at: in the simulator Klipper turns them on.
+if (!$('c-fans')) { // made here, so an old cached cosmetics.html works too
+  const lab = document.createElement('label'); lab.className = 'chk'; lab.id = 'c-fans-row';
+  lab.innerHTML = '<input type="checkbox" id="c-fans"> Run the fans (part cooling, hotend, electronics bay)';
+  $('c-split-row').after(lab);
+}
+$('c-fans').addEventListener('change', () => { const v = $('c-fans').checked ? 1 : 0; viewer.setFans({ part: v, hotend: v, ctrl: v }); });
 if (fromHash()) save();
 if (new URLSearchParams(location.search).has('debug')) window.__cos = { viewer, get colors() { return colors; } };

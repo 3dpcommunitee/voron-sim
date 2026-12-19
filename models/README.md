@@ -22,3 +22,14 @@ panels) are stretched; small parts move with their side. Only the Octopus contro
 350 skirts are kept from the alternatives in the CAD. Three files, because the parts move:
 `printer_static` (frame, skirts, electronics, panels), `printer_gantry` (moves in Z, origin = X
 beam centre height) and `printer_xbeam` (moves in Y, origin = X beam centre).
+
+Turning fans: each fan's rotor (hub and blades) is its own sub mesh `rotor:<fan>:<n>` (`part` = part
+cooling fan, `hotend` = hotend fan, `ctrl` = electronics bay fans), so the simulator can turn it
+around its own centre (js/printer-model.js `rotorPivot`). `tools/fan_rotor.py` finds the rotor: its
+own shell in the CAD (blowers, 6020 fans) or the part inside the round frame opening (axial fans).
+`build_stealthburner.py`, `build_trident.py` and `build_v0.py` do it while they build. For the
+Voron 2.4 frame files run `tools/split_fan_rotors.py` after `tools/build_frame350.py`:
+
+    python3 tools/split_fan_rotors.py models/printer_static.vsm.gz models/printer_static.vsm.gz ctrl:419,105.2,-88.7 ctrl:419,325.2,-88.7
+    python3 tools/split_fan_rotors.py models/printer300_static.vsm.gz models/printer300_static.vsm.gz ctrl:369,105.2,-88.7 ctrl:369,275.2,-88.7
+    python3 tools/split_fan_rotors.py models/printer250_static.vsm.gz models/printer250_static.vsm.gz ctrl:319,105.2,-88.7 ctrl:319,225.2,-88.7

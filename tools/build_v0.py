@@ -5,6 +5,8 @@
 import sys, json, re, struct, gzip
 import numpy as np
 import trimesh
+sys.path.insert(0, __import__('os').path.dirname(__file__))
+from fan_rotor import split_fan
 
 src, out = sys.argv[1], sys.argv[2]
 data = np.load(src + '/mesh.npz')
@@ -55,7 +57,15 @@ for key in data.files:
     # the last SKIP pattern (small electronic parts: LOGO, Body:, ...) must not drop printed parts
     # such as the skirt "Logo Insert" or the Mini Stealthburner "Extriuder Midbody" (both [a]_ print files)
     if any(re.search(s, n) for s in SKIP[:-1]) or ('/Printed Parts' not in n and re.search(SKIP[-1], n)): continue
-    buckets.setdefault(material(n), []).append((data[key].astype(np.float64), data['f%d' % tag]))
+    m = material(n); v = data[key].astype(np.float64); f = data['f%d' % tag]
+    if m == 'fan':
+        # fans: the turning part is its own sub mesh "rotor:<kind>:<n>" (the simulator / Cosmetics spin it).
+        # Mini Stealthburner: 2x 3010 blower = part cooling fans, 3010 axial = hotend fan; electronics fan = ctrl
+        kind = 'ctrl' if '/Electronics' in n else 'part' if 'Blower' in n else 'hotend' if '/Mini Stealthburner' in n else 'other'
+        (rv, rf), (v, f) = split_fan(v, f)
+        nr = sum(1 for k in buckets if k.startswith('rotor:%s:' % kind))
+        buckets['rotor:%s:%d' % (kind, nr)] = [(rv, rf)]
+    buckets.setdefault(m, []).append((v, f))
 
 # place: bed centre at x/y 175 (like the 2.4 view), frame bottom near z -130
 allv = np.concatenate([v for parts in buckets.values() for v, _ in parts])
@@ -71,7 +81,7 @@ for mname, parts in buckets.items():
     vs, fs, base = [], [], 0
     for v, f in parts: vs.append(v + shift); fs.append(f + base); base += len(v)
     mesh = trimesh.Trimesh(np.concatenate(vs), np.concatenate(fs), process=True)
-    t = TARGET.get(mname, 10000)
+    t = TARGET.get(mname, 2000 if mname.startswith('rotor:') else 10000)
     if len(mesh.faces) > t:
         try: mesh = mesh.simplify_quadric_decimation(face_count=t, aggression=7)
         except Exception as e: print('decimate failed', mname, e)
