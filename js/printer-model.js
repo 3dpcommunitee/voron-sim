@@ -53,6 +53,7 @@ export const SB_PIECES = [
   ['latch', 'Latch [a]', 'accent'],                          // [a]_latch.stl
   ['shuttle', 'Latch shuttle [a]', 'accent'],                // [a]_latch_shuttle.stl
   ['small', 'PCB spacer and hall effect brackets [a]', 'accent'], // [a]_pcb_spacer, [a]_hall_effect_bracket
+  ['inlay', 'Face pattern (2-tone faces only)', 'main'],     // the pattern STL of a community face (SB_FACES)
 ];
 export const SB_OPAQUE = '#1b1c1f'; // start color of the "[o]_" pieces: black, so the LED light stays inside
 const sbBaseMat = (d) => (d === 'accent' ? M.thAccent : d === 'opaque' ? M.hw : M.thMain);
@@ -63,6 +64,53 @@ function syncPieces() {
     const v = sbSplit && sbSplit['sb_' + id];
     if (v && /^#[0-9a-f]{6}$/i.test(v)) M.sb[id].color.set(v);
     else M.sb[id].color.copy(sbBaseMat(d).color);
+  }
+}
+
+// Stealthburner faces: the stock main body, or a popular community face. A community face is two
+// print files: the main body with the pattern cut out, and the pattern ("inlay"), printed in a
+// second color (2-tone). tools/build_sb_faces.py puts them in models/sb_faces.vsm.gz ("<id>:body",
+// "<id>:inlay"), already moved onto the stock main body. The body takes the main body color
+// (piece 'body'), the pattern the piece 'inlay' color (toolhead main color when split is off).
+// id, name, designer and license, source page
+export const SB_FACES = [
+  ['stock', 'Stock (Voron logo)', 'VoronDesign, GPL-3.0', 'https://github.com/VoronDesign/Voron-Stealthburner'],
+  ['claw', 'Claw marks (2-tone)', 'xdased14x, CC BY 4.0', 'https://www.printables.com/model/374473'],
+  ['hex', 'Hex honeycomb (2-tone)', '3DP-MAMSIH, GPL-3.0', 'https://www.printables.com/model/225153'],
+  ['stripes', 'Stripes (2-tone)', 'Voltex, GPL-3.0', 'https://www.printables.com/model/366998'],
+];
+let sbFace = 'stock';
+const faceHolders = new Set(); // one for each loaded Stealthburner: { stock, group, meshes, redraw }
+let facesFile = null;
+const loadFaces = () => (facesFile = facesFile || loadVsm(MODEL_URL + 'sb_faces.vsm.gz').catch((e) => { facesFile = null; throw e; }));
+async function showFace(h) {
+  const id = sbFace;
+  if (id !== 'stock' && !h.meshes[id]) {
+    try {
+      const set = await loadFaces();
+      if (!h.meshes[id]) {
+        const g = new THREE.Group();
+        g.add(new THREE.Mesh(set[id + ':body'], M.sb.body), new THREE.Mesh(set[id + ':inlay'], M.sb.inlay));
+        h.group.add(g); h.meshes[id] = g;
+      }
+    } catch (e) {
+      console.warn('Stealthburner face not loaded:', e);
+      if (typeof window !== 'undefined' && window.__simError) window.__simError('Stealthburner face did not load: ' + (e && e.message));
+      return;
+    }
+  }
+  if (id !== sbFace) return; // the choice changed while loading: that call shows it
+  h.stock.visible = id === 'stock';
+  for (const [k, g] of Object.entries(h.meshes)) g.visible = k === id;
+  if (h.redraw) h.redraw();
+}
+function setFace(id) {
+  if (!SB_FACES.some(([f]) => f === id)) id = 'stock';
+  const changed = id !== sbFace; sbFace = id;
+  for (const h of faceHolders) {
+    let o = h.group; while (o.parent) o = o.parent;
+    if (!o.isScene) { faceHolders.delete(h); continue; } // an old model, not on the page any more
+    if (changed) showFace(h);
   }
 }
 
@@ -96,6 +144,7 @@ export function setCosmetics(c) {
   }
   if (c) sbSplit = c.thSplit ? c : null;
   syncPieces();
+  if (c) setFace(c.sbFace || 'stock');
   // the logo letters: accent face, darker sides
   M.logoDark.color.copy(M.red.color).multiplyScalar(0.45);
 }
@@ -196,9 +245,19 @@ export class PrinterModel {
         ptfe: M.ptfe, led: this.ledMat,
       };
       const th = new THREE.Group();
-      for (const [name, geo] of Object.entries(sb)) th.add(new THREE.Mesh(geo, name.startsWith('p:') ? (M.sb[name.slice(2)] || this.thMain) : (mats[name] || M.black)));
+      let stockBody = null;
+      for (const [name, geo] of Object.entries(sb)) {
+        const mesh = new THREE.Mesh(geo, name.startsWith('p:') ? (M.sb[name.slice(2)] || this.thMain) : (mats[name] || M.black));
+        if (name === 'p:body') stockBody = mesh;
+        th.add(mesh);
+      }
       this.toolheadSimple.visible = false;
       this.toolhead.add(th);
+      if (stockBody) { // Stealthburner face choice (SB_FACES)
+        const h = { stock: stockBody, group: th, meshes: {}, redraw: () => this.onChange && this.onChange() };
+        faceHolders.add(h);
+        if (sbFace !== 'stock') showFace(h);
+      }
       const plate = new THREE.Mesh(bed.bed, M.bed);
       plate.scale.set((X + 6) / 355, (Y + 6) / 355, 1);
       plate.position.set(X / 2, Y / 2 - 2, -0.6);

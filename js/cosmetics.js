@@ -4,7 +4,7 @@
 import * as THREE from '../vendor/three.bundle.min.js';
 import { Viewer } from './viewer.js';
 import { openPicker, closePicker, pickerOpenFor, isHex } from './color-picker.js';
-import { COSMETIC_PARTS, SB_PIECES, SB_OPAQUE, COSMETIC_PRESETS, COSMETIC_DEFAULT, COSMETIC_PRINTERS, setCosmetics, loadStillPrinter } from './printer-model.js';
+import { COSMETIC_PARTS, SB_PIECES, SB_OPAQUE, SB_FACES, COSMETIC_PRESETS, COSMETIC_DEFAULT, COSMETIC_PRINTERS, setCosmetics, loadStillPrinter } from './printer-model.js';
 
 const KEY = 'voronsim.cosmetics';
 // Default 1 / 2 / 3: three shared colors. A part (or toolhead piece) with "1", "2" or "3" ticked
@@ -20,6 +20,7 @@ function fromHash() {
   for (const [k] of COSMETIC_PARTS) { const v = h.get(k); if (v && /^[0-9a-f]{6}$/i.test(v)) c[k] = '#' + v.toLowerCase(); }
   for (const [id] of SB_PIECES) { const v = h.get('sb_' + id); if (v && /^[0-9a-f]{6}$/i.test(v)) c['sb_' + id] = '#' + v.toLowerCase(); }
   if (h.get('split') === '1') c.thSplit = true;
+  const fc = h.get('face'); if (fc && SB_FACES.some(([f]) => f === fc)) c.sbFace = fc;
   for (const n of DEFS) { const v = h.get('d' + n); if (v && /^[0-9a-f]{6}$/i.test(v)) c['def' + n] = '#' + v.toLowerCase(); }
   const lk = h.get('links');
   if (lk) { c.link = {}; for (const pair of lk.split(',')) { const [k, n] = pair.split(':'); if (k && DEFS.includes(+n)) c.link[k] = +n; } }
@@ -166,12 +167,33 @@ $('c-split').addEventListener('change', () => {
 });
 // on the still printers (Trident, V0) the toolhead is one model: split works on the Voron 2.4 only
 const isV24 = (id) => !!(COSMETIC_PRINTERS[id] && COSMETIC_PRINTERS[id].size);
-const splitAvail = (id) => { $('c-split-row').hidden = !isV24(id); $('c-sb-parts').hidden = !isV24(id) || !colors.thSplit; };
+// Stealthburner face: stock or a community face (Voron 2.4 only, like split).
+// An old cached cosmetics.html has no face box: make it here.
+if (!$('c-face')) {
+  const sec = document.createElement('div'); sec.className = 'sec'; sec.id = 'c-face-sec'; sec.textContent = 'Stealthburner face';
+  const sel = document.createElement('select'); sel.id = 'c-face'; sel.setAttribute('aria-label', 'Stealthburner face');
+  const src = document.createElement('p'); src.className = 'muted'; src.id = 'c-face-src';
+  $('c-split-row').before(sec, sel, src);
+}
+for (const [id, name] of SB_FACES) { const o = document.createElement('option'); o.value = id; o.textContent = name; $('c-face').append(o); }
+function showFace() {
+  const f = SB_FACES.find(([id]) => id === colors.sbFace) || SB_FACES[0];
+  $('c-face').value = f[0];
+  const src = $('c-face-src'); src.textContent = '';
+  const a = document.createElement('a'); a.href = f[3]; a.target = '_blank'; a.rel = 'noopener'; a.textContent = f[2];
+  src.append('Design: ', a, f[0] === 'stock' ? '' : '. Main body: toolhead accent color. Pattern: toolhead main color (tick Split toolhead to pick its own color).');
+}
+$('c-face').addEventListener('change', (e) => { colors.sbFace = e.target.value; showFace(); apply(); });
+showFace();
+const splitAvail = (id) => {
+  $('c-split-row').hidden = !isV24(id); $('c-sb-parts').hidden = !isV24(id) || !colors.thSplit;
+  for (const el of [$('c-face'), $('c-face-src'), $('c-face-sec')]) if (el) el.hidden = !isV24(id);
+};
 showSplit();
 function setAll(c) {
-  const { thSplit, link, def3 } = colors;
+  const { thSplit, link, def3, sbFace } = colors;
   // a preset or the Voron default: Default 1 / 2 take its primary / accent color; links stay
-  colors = { ...COSMETIC_DEFAULT, ...c, thSplit, link, def1: c.primary, def2: c.accent, def3 };
+  colors = { ...COSMETIC_DEFAULT, ...c, thSplit, link, def1: c.primary, def2: c.accent, def3, sbFace };
   // the pieces follow the new main / accent colors
   for (const [id, d] of Object.entries(sbPieces)) colors['sb_' + id] = sbBase(d);
   resolveLinks();
@@ -193,6 +215,7 @@ $('c-share').addEventListener('click', async () => {
   const lk = Object.entries(colors.link || {}).map(([k, n]) => k + ':' + n).join(',');
   if (lk) h.set('links', lk);
   if (colors.thSplit) { h.set('split', '1'); for (const [id] of SB_PIECES) if (colors['sb_' + id]) h.set('sb_' + id, colors['sb_' + id].slice(1)); }
+  if (colors.sbFace && colors.sbFace !== 'stock') h.set('face', colors.sbFace);
   h.set('printer', $('c-printer').value);
   let base = location.href.split('#')[0];
   try { if (window.top !== window && window.top.location.origin === location.origin) base = new URL('cosmetics.html', location.href).href; } catch { /* other origin */ }
