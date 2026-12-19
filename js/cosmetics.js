@@ -4,7 +4,7 @@
 import * as THREE from '../vendor/three.bundle.min.js';
 import { Viewer } from './viewer.js';
 import { openPicker, closePicker, pickerOpenFor, isHex } from './color-picker.js';
-import { COSMETIC_PARTS, SB_PIECES, COSMETIC_PRESETS, COSMETIC_DEFAULT, COSMETIC_PRINTERS, setCosmetics, loadStillPrinter } from './printer-model.js';
+import { COSMETIC_PARTS, SB_PIECES, SB_OPAQUE, COSMETIC_PRESETS, COSMETIC_DEFAULT, COSMETIC_PRINTERS, setCosmetics, loadStillPrinter } from './printer-model.js';
 
 const KEY = 'voronsim.cosmetics';
 // Default 1 / 2 / 3: three shared colors. A part (or toolhead piece) with "1", "2" or "3" ticked
@@ -147,9 +147,9 @@ for (const [k, label, help] of COSMETIC_PARTS) makeRow($('c-parts'), k, label, h
 // Split toolhead: one color for each printed piece of the Stealthburner and Clockwork.
 // Off: the pieces go back to the toolhead main / accent colors (the piece colors are kept for next time).
 const sbPieces = {};
-const sbBase = (d) => colors[d === 'accent' ? 'thAccent' : 'thMain'];
+const sbBase = (d) => (d === 'opaque' ? SB_OPAQUE : colors[d === 'accent' ? 'thAccent' : 'thMain']);
 for (const [id, label, d] of SB_PIECES) {
-  makeRow($('c-sb-parts'), 'sb_' + id, label, d === 'accent' ? 'Starts as the toolhead accent color' : 'Starts as the toolhead main color');
+  makeRow($('c-sb-parts'), 'sb_' + id, label, d === 'accent' ? 'Starts as the toolhead accent color' : d === 'opaque' ? 'Starts black: an opaque color keeps the LED light inside' : 'Starts as the toolhead main color');
   sbPieces[id] = d;
 }
 function showSplit() {

@@ -42,10 +42,16 @@ def material(n):
     if re.search(r'PTFE(?!_Holder)', leaf): return 'ptfe'
     if re.search(r'Octopus$|Raspberry Pi|PCB$|pcb$|Mini12864 Screen|adxl345', leaf): return 'pcb'
     if re.search(r'Fan$|4010|5015|6020', leaf): return 'fan'
+    # Stealthburner LEDs: [c]_ diffuser is clear, [o]_ carrier and mask are opaque (black)
+    if re.search(r'(?i)^led_diffuser$', leaf): return 'ptfe'
+    if re.search(r'(?i)^(led_carrier|led_diffuser_mask)$', leaf): return 'hw'
     if re.search(r'^(221-41|8008:|8009:|c-3-|Fuse|Switch|JR Mains|Main Relay|Kill Button|Jog|Contacts|Plunger|Spring|'
                  r'Omron|Panasonic|GE5C|Rubber Foot|Bed heater|Thermal Fuse|Ring Terminal|JST|M\d|circlip|Needle|'
                  r'LED_Diffuser$|SOLID|Lever|PRODUCT_NAME|Din_Mount Foam|Heat)', leaf): return 'hw'
-    if leaf.startswith('[a]'): return 'thaccent' if th else 'accent'
+    # Accent parts the CAD does not name "[a]_" (print files: Voron-Trident Panels/ptfe_rear_plate/[a]_exhaust_grill,
+    # Skirt/[a]_keystone_blank_insert; Voron-Stealthburner Clockwork2.5 [a]_guidler_a/b, [a]_latch, [a]_latch_shuttle, [a]_pcb_spacer)
+    if re.search(r'(?i)^(Exhaust Grill|Keystone Blank(_\d+)?|Guilder_[AB]|Latch|Shuttle|PCB_Spacer)$', leaf) or leaf.startswith('[a]'):
+        return 'thaccent' if th else 'accent'
     return 'thmain' if th else 'primary'
 
 
