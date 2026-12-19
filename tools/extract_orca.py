@@ -22,7 +22,7 @@ import re
 import subprocess
 import sys
 
-ROOT = sys.argv[1] if len(sys.argv) > 1 else '/home/user/orca'
+ROOT = sys.argv[1] if len(sys.argv) > 1 else '/home/user/orca254'
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'js', 'orca', 'orca-data.js')
 
 STR = re.compile(r'"((?:[^"\\]|\\.)*)"')
@@ -82,17 +82,26 @@ def parse_print_config(path):
                         o[name] = consts[v]
         mode = attr('mode')
         if mode:
-            o['mode'] = {'comSimple': 0, 'comAdvanced': 1, 'comDevelop': 2}.get(mode.strip(), 1)
+            o['mode'] = {'comSimple': 0, 'comAdvanced': 1, 'comExpert': 2, 'comDevelop': 3}.get(mode.strip(), 1)
         else:
             o['mode'] = 0  # ConfigOptionDef default is comSimple
         if re.search(r'def->multiline\s*=\s*true', block):
             o['multiline'] = True
-        if re.search(r'def->gui_type\s*=\s*ConfigOptionDef::GUIType::f_enum_open', block):
+        gt = re.search(r'def->gui_type\s*=\s*ConfigOptionDef::GUIType::(\w+)', block)
+        if gt:
+            o['gui'] = gt.group(1)
+        if re.search(r'def->gui_type\s*=\s*ConfigOptionDef::GUIType::(?:f_enum_open|i_enum_open|select_open)', block):
             o['open'] = True
         if re.search(r'def->gui_type\s*=\s*ConfigOptionDef::GUIType::color', block):
             o['color'] = True
         vals = [unescape(x) for x in re.findall(r'enum_values\.(?:push_back|emplace_back)\(\s*"((?:[^"\\]|\\.)*)"\s*\)', block)]
         labs = [strings_in(x) for x in re.findall(r'enum_labels\.(?:push_back|emplace_back)\((.*?)\);', block)]
+        if not vals:
+            bv = re.search(r'enum_values\s*=\s*\{(.*?)\}\s*;', block, re.S)
+            if bv:
+                vals = [unescape(x) for x in STR.findall(bv.group(1))]
+                bl = re.search(r'enum_labels\s*=\s*\{(.*?)\}\s*;', block, re.S)
+                labs = [strings_in(x) for x in re.findall(r'L\((.*?)\)', bl.group(1))] if bl else []
         if vals:
             o['enum'] = [[v, labs[k] if k < len(labs) and labs[k] else v] for k, v in enumerate(vals)]
         d = re.search(r'set_default_value\(\s*new\s+ConfigOption(\w+?)(?:Nullable)?(?:<\s*(\w+)\s*>)?\s*(\(|\{)(.*?)(\)|\})\s*\)\s*;', block, re.S)
@@ -103,6 +112,18 @@ def parse_print_config(path):
             else:
                 o['def'] = parse_default(d.group(1), d.group(2), d.group(4), o, consts)
         opts[key] = o
+    # filament_type gets its list from the material database (src/libslic3r/MaterialType.cpp)
+    mt = os.path.join(ROOT, 'src/libslic3r/MaterialType.cpp')
+    if 'filament_type' in opts and not opts['filament_type'].get('enum') and os.path.exists(mt):
+        names = re.findall(r'\{\s*"([^"]+)"\s*,\s*\d', open(mt, encoding='utf-8').read())
+        opts['filament_type']['enum'] = [[n, n] for n in names]
+    # options made in loops / helper lambdas
+    for key in ('print_plugin_config_overrides', 'printer_plugin_config_overrides', 'filament_plugin_config_overrides'):
+        opts[key] = {'type': 'String', 'label': 'Capabilities', 'tip': 'Configuration for the plugin capabilities this preset uses, overriding the global Capabilities configuration. Stored as a raw JSON array and edited through the dialog behind the button, never typed in directly.', 'mode': 1, 'def': '', 'plugin': True}
+    for a in 'xyz':
+        A = a.upper()
+        opts['gcode_remap_' + a] = {'type': 'Enum', 'label': 'G-code remap ' + A, 'tip': f'Which slicing axis maps to machine {A} in G-code output. Applied AFTER slicing, during G-code generation.', 'mode': 3, 'def': 'pos_' + a,
+                                    'enum': [[v, l] for v, l in zip(['pos_x', 'pos_y', 'pos_z', 'neg_x', 'neg_y', 'neg_z', 'rev_x', 'rev_y', 'rev_z'], ['+X', '+Y', '+Z', '-X', '-Y', '-Z', 'Rev X', 'Rev Y', 'Rev Z'])]}
     # machine limits are made in a loop over the axes
     axes = {'x': (500, 1000, 10), 'y': (500, 1000, 10), 'z': (12, 500, 0.2), 'e': (120, 5000, 2.5)}
     for a, (sp, acc, jerk) in axes.items():
@@ -139,7 +160,7 @@ def parse_default(kind, templ, raw, o, consts):
     if kind in ('Bool', 'Bools'):
         return 'true' in raw.lower()
     if kind in ('Points', 'Point'):
-        nums = re.findall(r'-?\d+(?:\.\d+)?', raw)
+        nums = re.findall(r'-?\d+(?:\.\d+)?', re.sub(r'Vec\d\w', '', raw))
         pts = [f'{nums[i]}x{nums[i + 1]}' for i in range(0, len(nums) - 1, 2)]
         return pts if kind == 'Points' else (pts[0] if pts else '0x0')
     if kind == 'FloatOrPercent' or kind == 'FloatsOrPercents':
@@ -182,8 +203,20 @@ def parse_tabs(path):
         return []
 
     def walk(src):
+        # Each line: {keys, label?, path?, sub?{key: label}, wide?, code?, h?, widget?, check?}
         pages, page, group = [], None, None
-        vars_, pending, gvars = {}, {}, {}
+        vars_, pending, gvars, flags = {}, {}, {}, {}
+        override_keys = None  # inside a "for (opt_key : {...})" list of the Setting Overrides page
+
+        def add(tgt, ln):
+            if ln.get('keys'):
+                tgt['lines'].append(ln)
+
+        def from_var(v):
+            ln = {'keys': [vars_[v]]}
+            ln.update(flags.get(v, {}))
+            return ln
+
         for raw in src:
             l = raw.strip()
             if l.startswith('//'):
@@ -195,9 +228,11 @@ def parse_tabs(path):
                 pages.append(page)
                 group = None
                 continue
-            m = re.search(r'new_optgroup\(\s*L\("([^"]+)"\)(?:\s*,\s*L?"([^"]*)")?', l)
+            m = re.search(r'new_optgroup\(\s*L\("([^"]+)"\)(?:\s*,\s*L?"([^"]*)")?(?:\s*,\s*(-?\d+))?', l)
             if m and page is not None:
                 group = {'title': m.group(1), 'icon': m.group(2) or '', 'lines': []}
+                if m.group(3) == '0':
+                    group['nolabel'] = True
                 page['groups'].append(group)
                 v = re.search(r'(\w+)\s*=\s*\w+->new_optgroup', l)
                 gvars[v.group(1) if v else 'optgroup'] = group
@@ -205,6 +240,19 @@ def parse_tabs(path):
                     gvars['optgroup'] = group
                 continue
             if group is None:
+                continue
+            if re.search(r'\blabel_width\s*=\s*0\b', l):
+                group['nolabel'] = True
+            # Setting Overrides page: for (const std::string opt_key : { "filament_x", ... }) append_retraction_option(...)
+            if re.search(r'for\s*\(\s*const\s+std::string\s+opt_key\s*:\s*\{', l):
+                override_keys = []
+            if override_keys is not None:
+                override_keys += re.findall(r'"(\w+)"', l)
+                if re.search(r'\}\s*\)', l) or 'append_' in l:
+                    tgt = group
+                    for k in override_keys:
+                        tgt['lines'].append({'keys': [k], 'check': True})
+                    override_keys = None
                 continue
             gv = re.search(r'(\w+)->append_(?:single_option_line|line)\(', l)
             tgt = gvars.get(gv.group(1), group) if gv else group
@@ -215,55 +263,92 @@ def parse_tabs(path):
             if 'append_option_line(optgroup, speed_axis' in l:
                 tgt['lines'].extend({'keys': ['machine_max_speed_' + a]} for a in 'xyze')
                 continue
-            m = re.search(r'(\w+)\s*=\s*\w*->get_option\(\s*"([^"]+)"', l)
+            m = re.search(r'(?:Option\s+)?(\w+)\s*=\s*\w*->get_option\(\s*"([^"]+)"', l)
             if m:
                 vars_[m.group(1)] = m.group(2)
-            m = re.search(r'(?:Line\s+)?(\w+)\s*=?\s*\{\s*L\("((?:[^"\\]|\\.)*)"\)', l)
+                flags[m.group(1)] = {}
+            m = re.search(r'(\w+)\.opt\.(full_width|is_code)\s*=\s*true', l)
+            if m:
+                flags.setdefault(m.group(1), {})['wide' if m.group(2) == 'full_width' else 'code'] = True
+            m = re.search(r'(\w+)\.opt\.height\s*=\s*(\w+)', l)
+            if m:
+                h = {'gcode_field_height': 15, 'notes_field_height': 25}.get(m.group(2), m.group(2))
+                try:
+                    flags.setdefault(m.group(1), {})['h'] = int(h)
+                except ValueError:
+                    pass
+            m = re.search(r'(\w+)\.opt\.label\s*=\s*L\("([^"]*)"\)', l)
+            if m:
+                flags.setdefault(m.group(1), {})['label'] = m.group(2)
+            m = re.search(r'(?:Line\s+)?(\w+)\s*=?\s*(?:Line\s*)?\{\s*L\("((?:[^"\\]|\\.)*)"\)', l)
             if m and 'line' in m.group(1).lower():
                 pending[m.group(1)] = {'label': m.group(2), 'keys': []}
-            m = re.search(r'(?:Line\s+)?(\w+)\s*=?\s*\{\s*(?:L)?""', l)
+            m = re.search(r'(?:Line\s+)?(\w+)\s*=?\s*(?:Line\s*)?\{\s*(?:L)?""', l)
             if m and 'line' in m.group(1).lower():
                 pending[m.group(1)] = {'label': '', 'keys': []}
+            m = re.search(r'(\w+)\.label_path\s*=\s*"([^"]*)"', l)
+            if m and m.group(1) in pending:
+                pending[m.group(1)]['path'] = m.group(2)
             m = re.search(r'(\w+)\.append_option\(\s*(?:\w+->get_option\(\s*"([^"]+)"|(\w+)\s*[,)])', l)
             if m:
                 key = m.group(2) or vars_.get(m.group(3))
                 pending.setdefault(m.group(1), {'label': '', 'keys': []})
                 if key:
                     pending[m.group(1)]['keys'].append(key)
+                    sub = flags.get(m.group(3), {}).get('label') if m.group(3) else None
+                    if sub is not None:
+                        pending[m.group(1)].setdefault('sub', {})[key] = sub
                 continue
             m = re.search(r'append_line\(\s*(\w+)\s*\)', l)
             if m and m.group(1) in pending:
                 ln = pending.pop(m.group(1))
-                if ln['keys']:
-                    tgt['lines'].append(ln)
+                if not ln['label']:
+                    del ln['label']
+                add(tgt, ln)
                 continue
-            m = re.search(r'append_single_option_line\(\s*"([^"]+)"', l) or \
-                re.search(r'append_option_line\(\s*\w+\s*,\s*"([^"]+)"', l) or \
-                re.search(r'create_line_with_widget\(\s*[\w.()]+\s*,\s*"([^"]+)"', l)
+            m = re.search(r'create_line_with_widget\(\s*[\w.()]+\s*,\s*"([^"]+)"\s*,\s*"([^"]*)"', l)
+            if m:
+                ln = {'keys': [m.group(1)], 'widget': m.group(1)}
+                if m.group(2):
+                    ln['path'] = m.group(2)
+                tgt['lines'].append(ln)
+                continue
+            m = re.search(r'append_single_option_line\(\s*"([^"]+)"(?:\s*,\s*"([^"]*)")?', l) or \
+                re.search(r'append_option_line\(\s*\w+\s*,\s*"([^"]+)"(?:\s*,\s*"([^"]*)")?', l)
             if m:
                 k = m.group(1)
                 if k.endswith('_') and '+ axis' in l:
-                    # a loop over the axes (machine limits)
                     tgt['lines'].extend({'keys': [k + a]} for a in 'xyze')
                 else:
-                    tgt['lines'].append({'keys': [k]})
+                    ln = {'keys': [k]}
+                    if m.group(2):
+                        ln['path'] = m.group(2)
+                    tgt['lines'].append(ln)
                 continue
-            m = re.search(r'append_single_option_line\(\s*(\w+)\s*[,)]', l)
+            m = re.search(r'append_single_option_line\(\s*(\w+)\s*(?:,\s*"([^"]*)")?', l)
             if m and m.group(1) in vars_:
-                tgt['lines'].append({'keys': [vars_[m.group(1)]]})
+                ln = from_var(m.group(1))
+                ln.pop('label', None)
+                if m.group(2):
+                    ln['path'] = m.group(2)
+                tgt['lines'].append(ln)
         for p in pages:
             p['groups'] = [g for g in p['groups'] if g['lines']]
         return [p for p in pages if p['groups']]
 
     process = walk(region('void TabPrint::build()'))
     filament = walk(region('void TabFilament::build()'))
+    over = walk(region('void TabFilament::add_filament_overrides_page()'))
+    # add_filament_overrides_page() is called after the Cooling page
+    ci = next((i for i, p in enumerate(filament) if p['title'] == 'Cooling'), len(filament) - 1)
+    filament = filament[:ci + 1] + over + filament[ci + 1:]
     printer = walk(region('void TabPrinter::build_fff()'))
     kin = walk(region('PageShp TabPrinter::build_kinematics_page()'))
     unreg = walk(region('void TabPrinter::build_unregular_pages'))
     extr = [p for p in unreg if p['title'] == 'Extruder']
     mm = [p for p in unreg if p['title'] == 'Multimaterial']
     notes = [p for p in printer if p['title'] == 'Notes']
-    printer = [p for p in printer if p['title'] != 'Notes'] + extr + kin + mm + notes
+    printer = [p for p in printer if p['title'] != 'Notes'] + mm + extr + kin + notes
     return {'process': process, 'filament': filament, 'printer': printer}
 
 

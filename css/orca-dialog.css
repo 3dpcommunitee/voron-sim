@@ -1,0 +1,147 @@
+/* OrcaSlicer 2.5.4 settings windows (Printer settings / Material settings / Process settings), dark theme.
+   Colors are Orca's dark-mode colors (src/slic3r/GUI/Widgets/StateColor.cpp):
+   window #2D2D31, box border #4A4A51, input text #EFEFF0, label #B2B3B5, modified label #F1754E,
+   side text #B3B3B5, title line #4C4C55, button #3E3E45, disabled text #65656A, disabled box #333337, accent #009688. */
+.ox-back { position: fixed; inset: 0; z-index: 200; background: rgba(0, 0, 0, .45); display: flex; align-items: center; justify-content: center; }
+.ox-win { width: min(750px, 98vw); height: min(640px, 94vh); display: flex; flex-direction: column; background: #2D2D31; color: #EFEFF0;
+  border: 1px solid #4A4A51; box-shadow: 0 12px 40px rgba(0, 0, 0, .6); font: 14px/1.25 "Segoe UI", "HarmonyOS Sans SC", system-ui, sans-serif; overflow: hidden; resize: both; min-width: 360px; min-height: 300px; }
+.ox-title { display: flex; align-items: center; height: 30px; padding: 0 0 0 12px; background: #242428; color: #EFEFF0; font-size: 12.5px; flex: none; user-select: none; }
+.ox-title > span { flex: 1; }
+.ox-x { width: 40px; height: 30px; border: 0; background: transparent; color: #EFEFF0; font-size: 20px; cursor: pointer; }
+.ox-x:hover { background: #C42B1C; color: #fff; }
+
+/* top panel */
+.ox-top { display: flex; align-items: center; gap: 4px; padding: 8px 14px 6px 10px; flex: none; }
+.ox-ib { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 4px; background: transparent; cursor: pointer; flex: none; }
+.ox-ib:hover:not(:disabled) { background: #3E3E45; }
+.ox-ib:disabled { cursor: default; opacity: .45; }
+.ox-ib[hidden] { display: none; }
+.ox-ib .ox-i { width: 18px; height: 18px; }
+.ox-wide-gap { margin-left: 10px; }
+.ox-i { width: 16px; height: 16px; flex: none; }
+
+/* combo box (chevron on the left, like Orca's ComboBox) */
+.ox-combo { display: inline-flex; align-items: center; gap: 6px; height: 28px; min-width: 118px; max-width: 220px; padding: 0 8px 0 4px; border: 1px solid #4A4A51; border-radius: 3px;
+  background: #2D2D31; color: #EFEFF0; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.ox-combo:hover:not(:disabled), .ox-combo:focus-visible { border-color: #009688; outline: none; }
+.ox-combo:disabled { background: #333337; color: #65656A; cursor: default; }
+.ox-combo[hidden] { display: none; }
+.ox-combo-wide { flex: 1; max-width: none; height: 30px; margin-left: 2px; }
+.ox-chev { width: 14px; height: 14px; flex: none; }
+.ox-ctext { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ox-drop { position: fixed; z-index: 300; overflow-y: auto; background: #2D2D31; border: 1px solid #4A4A51; border-radius: 3px; box-shadow: 0 6px 18px rgba(0, 0, 0, .5); padding: 2px 0; scrollbar-width: thin; }
+.ox-drop-grp { padding: 6px 10px 2px; color: #818183; font-size: 12px; }
+.ox-drop-it { display: block; width: 100%; padding: 5px 12px; border: 0; background: transparent; color: #EFEFF0; font: inherit; font-size: 14px; text-align: left; white-space: nowrap; cursor: pointer; }
+.ox-drop-it:hover { background: #283232; }
+.ox-drop-it.on { background: #223C3C; }
+
+/* search box */
+.ox-search { flex: 1; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px; border: 1px solid #009688; border-radius: 5px; background: #2D2D31; }
+.ox-search[hidden] { display: none; }
+.ox-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: #EFEFF0; font: inherit; font-weight: 600; }
+
+/* Simple / Advanced / Expert switch (ModeSwitchButton): a track with 3 stops and a thumb */
+.ox-mode { position: relative; width: 48px; height: 20px; margin-left: 6px; padding: 0; border: 0; border-radius: 10px; background: #00675B; cursor: pointer; flex: none; display: flex; align-items: center; justify-content: space-around; }
+.ox-mode i { width: 4px; height: 4px; border-radius: 50%; background: #D8D9D9; opacity: .8; }
+.ox-mode b { position: absolute; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #D8D9D9; transition: left .12s; }
+.ox-mode[data-sel="0"] b { left: 3px; }
+.ox-mode[data-sel="1"] b { left: 17px; }
+.ox-mode[data-sel="2"] b { left: 31px; }
+.ox-mode[data-sel="0"] { background: #27272A; }
+
+/* page tabs */
+.ox-tabs { display: flex; gap: 0; padding: 0 6px; border-bottom: 1px solid #4C4C55; overflow-x: auto; scrollbar-width: none; flex: none; }
+.ox-tab { padding: 6px 13px 5px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: #6B6B6C; font: inherit; font-size: 15px; white-space: nowrap; cursor: pointer; }
+.ox-tab:hover { color: #B2B3B5; }
+.ox-tab.on { color: #EFEFF0; font-weight: 600; border-bottom-color: #009688; }
+
+/* page body */
+.ox-body { flex: 1; overflow-y: auto; padding: 4px 18px 16px 10px; scrollbar-width: auto; scrollbar-color: #65656A #2D2D31; }
+.ox-empty { color: #818183; padding: 20px 26px; }
+.ox-grp { margin: 2px 0 10px; }
+.ox-ghead { display: flex; align-items: center; gap: 6px; height: 30px; }
+.ox-gi { width: 18px; height: 18px; flex: none; }
+.ox-gt { font-weight: 600; font-size: 15px; color: #B2B3B5; white-space: nowrap; }
+.ox-gl { flex: 1; height: 1px; background: #4C4C55; margin-left: 6px; }
+
+.ox-line { display: flex; align-items: center; min-height: 32px; padding-left: 26px; gap: 0; }
+.ox-line.ox-has-near { padding-left: 4px; }
+.ox-near { margin-right: 4px; }
+.ox-label { width: 198px; flex: none; padding-right: 8px; color: #B2B3B5; font-size: 14px; line-height: 1.2; overflow-wrap: anywhere; }
+.ox-line.ox-has-near .ox-label { width: 196px; }
+.ox-link { cursor: pointer; }
+.ox-link:hover { text-decoration: underline; color: #EFEFF0; }
+.ox-line.mod .ox-label { color: #F1754E; }
+.ox-fields { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 4px; min-width: 0; position: relative; }
+.ox-line-wide .ox-fields, .ox-nolabel .ox-fields { flex: 1; min-width: 0; }
+.ox-line-wide .ox-f { flex: 1; min-width: 0; }
+.ox-nolabel { padding-left: 26px; }
+.ox-sub { color: #B2B3B5; font-size: 14px; margin: 0 6px 0 10px; white-space: nowrap; }
+.ox-fields > .ox-sub:first-of-type { margin-left: 0; }
+.ox-undo { position: absolute; left: -22px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.ox-undo[hidden] { display: none; }
+.ox-ui { width: 14px; height: 14px; }
+.ox-line-wide .ox-undo { left: auto; right: 0; top: -14px; }
+
+/* TextInput / SpinInput */
+.ox-f { display: inline-flex; align-items: center; gap: 4px; }
+.ox-f.ox-wide { flex: 1; width: 100%; }
+.ox-ti { display: inline-flex; align-items: center; width: 118px; height: 28px; padding: 0 6px 0 8px; border: 1px solid #4A4A51; border-radius: 3px; background: #2D2D31; box-sizing: border-box; }
+.ox-ti:hover, .ox-ti:focus-within { border-color: #009688; }
+.ox-ti input { flex: 1; min-width: 0; width: 100%; border: 0; outline: 0; padding: 0; background: transparent; color: #EFEFF0; font: inherit; font-size: 14px; }
+.ox-ti input::selection { background: #009688; color: #fff; }
+.ox-wide .ox-ti { width: 100%; }
+.ox-unit { flex: none; padding-left: 4px; color: #B3B3B5; font-size: 11.5px; white-space: nowrap; align-self: flex-end; padding-bottom: 5px; }
+.ox-pre { flex: none; padding-right: 8px; color: #B3B3B5; font-size: 13px; }
+.ox-spin { padding-left: 2px; }
+.ox-arrows { display: flex; flex-direction: column; justify-content: center; margin-right: 4px; flex: none; }
+.ox-arr { display: flex; align-items: center; justify-content: center; width: 14px; height: 11px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.ox-arr:hover { background: #3E3E45; }
+.ox-ai { width: 10px; height: 10px; }
+.ox-code { width: 100%; box-sizing: border-box; min-height: 60px; padding: 6px 8px; border: 1px solid #4A4A51; border-radius: 3px; background: #2D2D31; color: #EFEFF0;
+  font: 13px/1.35 Consolas, "Cascadia Mono", "DejaVu Sans Mono", monospace; resize: vertical; white-space: pre; tab-size: 4; }
+.ox-code:focus { outline: 0; border-color: #009688; }
+
+/* check box (Orca's CheckBox uses check_on / check_off images) */
+.ox-check { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.ox-check:disabled { cursor: default; }
+.ox-ci { width: 18px; height: 18px; }
+
+/* buttons ("Pick ...", "Set ...", dialog buttons) */
+.ox-pick { width: 118px; height: 28px; border: 0; border-radius: 4px; background: #3E3E45; color: #EFEFF0; font: inherit; font-size: 14px; cursor: pointer; forced-color-adjust: none; }
+.ox-pick:hover { background: #4D4D54; }
+.ox-pick-in { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.ox-btn { min-width: 72px; height: 28px; padding: 0 12px; border: 0; border-radius: 4px; background: #3E3E45; color: #EFEFF0; font: inherit; font-size: 14px; cursor: pointer; }
+.ox-btn:hover:not(:disabled) { background: #4D4D54; }
+.ox-btn:disabled { color: #65656A; cursor: default; }
+.ox-ok { background: #009688; color: #fff; }
+.ox-ok:hover:not(:disabled) { background: #26A69A; }
+
+/* disabled (greyed out) fields */
+.ox-dis .ox-ti, .ox-dis .ox-combo, .ox-dis .ox-code { background: #333337; border-color: #4A4A51; }
+.ox-dis input, .ox-dis textarea, .ox-dis .ox-ctext, .ox-dis .ox-unit, .ox-dis .ox-pre { color: #65656A; }
+.ox-dis .ox-arrows { opacity: .35; }
+
+/* small dialogs (Save preset, Set ...) */
+.ox-back2 { z-index: 250; }
+.ox-mini { width: min(460px, 94vw); background: #2D2D31; color: #EFEFF0; border: 1px solid #4A4A51; box-shadow: 0 10px 30px rgba(0, 0, 0, .6); font: 14px "Segoe UI", system-ui, sans-serif; }
+.ox-mini-body { padding: 12px 16px 4px; }
+.ox-mini-body .ox-code { height: 180px; }
+.ox-mini-in { width: 100%; box-sizing: border-box; height: 30px; padding: 0 8px; border: 1px solid #4A4A51; border-radius: 3px; background: #2D2D31; color: #EFEFF0; font: inherit; }
+.ox-mini-in:focus { outline: 0; border-color: #009688; }
+.ox-help { margin: 0 0 8px; color: #B2B3B5; white-space: pre-wrap; font-size: 13px; }
+.ox-msg { min-height: 1em; margin: 6px 0 0; color: #F1754E; font-size: 13px; }
+.ox-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 8px 16px 14px; }
+
+@media (max-width: 640px) {
+  .ox-win { width: 100vw; height: 100dvh; border: 0; resize: none; }
+  .ox-label { width: 140px; }
+  .ox-ti, .ox-pick { width: 104px; }
+  .ox-tab { padding: 6px 9px 5px; font-size: 14px; }
+}
+@media (forced-colors: active) {
+  .ox-tab.on { border-bottom-color: Highlight; }
+  .ox-mode, .ox-mode b, .ox-mode i { forced-color-adjust: none; }
+}
+.ox-ocombo { padding-left: 2px; }
+.ox-ochev { width: 20px; height: 22px; margin-right: 4px; }
