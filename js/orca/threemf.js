@@ -7,23 +7,36 @@
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 function crc32(b) { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
 
-export function zip(files) { // files: [{ name, data: Uint8Array | string }]
+// deflate when the browser can (CompressionStream), else store
+async function deflate(data) {
+  if (typeof CompressionStream === 'undefined' || data.length < 256) return null;
+  try {
+    const s = new Blob([data]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+    const out = new Uint8Array(await new Response(s).arrayBuffer());
+    return out.length < data.length ? out : null;
+  } catch { return null; }
+}
+
+export async function zip(files) { // files: [{ name, data: Uint8Array | string }]
   const enc = new TextEncoder();
   const parts = [], central = [];
   let off = 0;
   for (const f of files) {
-    const data = typeof f.data === 'string' ? enc.encode(f.data) : f.data;
+    const raw = typeof f.data === 'string' ? enc.encode(f.data) : f.data;
     const name = enc.encode(f.name);
-    const crc = crc32(data);
+    const crc = crc32(raw);
+    const packed = await deflate(raw);
+    const data = packed || raw;
+    const method = packed ? 8 : 0;
     const h = new DataView(new ArrayBuffer(30));
-    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, method, true);
     h.setUint16(10, 0, true); h.setUint16(12, 0x21, true); h.setUint32(14, crc, true);
-    h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+    h.setUint32(18, data.length, true); h.setUint32(22, raw.length, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
     parts.push(new Uint8Array(h.buffer), name, data);
     const c = new DataView(new ArrayBuffer(46));
     c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
-    c.setUint16(10, 0, true); c.setUint16(12, 0, true); c.setUint16(14, 0x21, true); c.setUint32(16, crc, true);
-    c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true);
+    c.setUint16(10, method, true); c.setUint16(12, 0, true); c.setUint16(14, 0x21, true); c.setUint32(16, crc, true);
+    c.setUint32(20, data.length, true); c.setUint32(24, raw.length, true); c.setUint16(28, name.length, true);
     c.setUint32(42, off, true);
     central.push(new Uint8Array(c.buffer), name);
     off += 30 + name.length + data.length;
@@ -71,7 +84,7 @@ const f6 = (v) => String(Math.round(v * 1e6) / 1e6);
 
 // objects: [{ name, tris: Float32Array (local, 9 numbers per triangle), tx, ty, tz, printable }]
 // config: flat Orca config (strings / arrays) or null for a "generic" 3MF
-export function write3mf(objects, { config = null, title = 'Untitled', app = 'Voron Sim (OrcaSlicer look)' } = {}) {
+export async function write3mf(objects, { config = null, title = 'Untitled', app = 'Voron Sim (OrcaSlicer look)' } = {}) {
   const res = [], build = [];
   objects.forEach((o, i) => {
     const id = i + 1;
@@ -114,7 +127,7 @@ ${build.join('\n')}
     const objs = objects.map((o, i) => `  <object id="${i + 1}">\n    <metadata key="name" value="${esc(o.name)}"/>\n    <metadata key="extruder" value="1"/>\n    <part id="1" subtype="normal_part">\n      <metadata key="name" value="${esc(o.name)}"/>\n    </part>\n  </object>`).join('\n');
     files.push({ name: 'Metadata/model_settings.config', data: `<?xml version="1.0" encoding="UTF-8"?>\n<config>\n${objs}\n  <plate>\n    <metadata key="plater_id" value="1"/>\n    <metadata key="plater_name" value=""/>\n    <metadata key="locked" value="false"/>\n${objects.map((o, i) => `    <model_instance>\n      <metadata key="object_id" value="${i + 1}"/>\n      <metadata key="instance_id" value="0"/>\n    </model_instance>`).join('\n')}\n  </plate>\n</config>\n` });
   }
-  return zip(files);
+  return await zip(files);
 }
 
 // ---------------------------------------------------------------- read

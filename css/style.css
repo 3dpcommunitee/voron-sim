@@ -325,7 +325,7 @@ body { padding-top: var(--ob); }
 .orca-tabs { display: none; }
 body.mode-orca .sidebar, body.mode-orca .appbar, body.mode-orca .banner { display: none; }
 body.mode-orca .app { margin-left: 0; }
-body:not(.mode-prepare) #ob-slice, body:not(.mode-preview) #ob-print { display: none; }
+body:not(.mode-prepare):not(.mode-preview) .ob-right { display: none; }
 .home-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; max-width: 1400px; }
 .home-hero { grid-column: 1 / -1; }
 .home-hero h2 { margin: 0 0 6px; }

@@ -8,6 +8,7 @@ import { makeTestCube, LESSONS } from './sample-gcode.js';
 import { Viewer, CAM_PLACES, CAM_DEFAULT, CAM_LIMITS, saveCamOpts } from './viewer.js';
 import { COMMANDS, resolveAlias, macroLabel } from './commands.js';
 import { initPrepare } from './prepare.js';
+import { initTopbar } from './orca/topbar.js';
 import { initPreview } from './preview.js';
 import { lineFeatures, segmentFeatures } from './features.js';
 import { checkWithRealKlipper } from './real-ui.js';
@@ -1114,7 +1115,13 @@ try {
 try {
   prep = initPrepare({
     size: bedSize, log: logLine,
-    onSliced: (name, gcode) => { const f = addFile(name, gcode); showPage('preview'); preview?.load(name, gcode, f); },
+    // like Orca: slicing does not put the file on the printer; "Print" (upload) does
+    onSliced: (name, gcode) => { showPage('preview'); preview?.load(name, gcode, null); },
+    onUpload: (name, gcode, { print, switchTab }) => {
+      const f = addFile(name, gcode);
+      if (print) printFile(f, { stay: true });
+      if (switchTab) showPage('device');
+    },
     openFiles: () => showPage('files'),
   });
 } catch (e) { console.error('Prepare page failed', e); window.__simError?.('Prepare page failed: ' + e.message); }
@@ -1221,6 +1228,8 @@ function initOrcaShell() {
     new MutationObserver(sync).observe(s, { attributes: true, attributeFilter: ['disabled', 'title'] });
     sync();
   };
-  mirror('prep-slice', 'ob-slice');
-  mirror('pv-print', 'ob-print');
+  void mirror;
+  if (prep) {
+    try { prep.setTopbar(initTopbar(prep.api)); } catch (e) { console.error('Top bar failed', e); window.__simError?.('Top bar failed: ' + e.message); }
+  }
 }
