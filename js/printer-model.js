@@ -35,41 +35,94 @@ const M = {
 M.thMain = M.black.clone(); // toolhead printed parts (main / accent)
 M.thAccent = M.red.clone();
 // Stealthburner + Clockwork 2.5 printed pieces (tools/build_stealthburner.py names them "p:<id>").
-// With "split toolhead" on, each piece has its own color (key 'sb_<id>'); off, main / accent.
+// With "split toolhead" on, each piece has its own color (key 'sb_<id>'); off, main / accent / opaque.
+// The default of each piece follows the official STL file names (VoronDesign/Voron-Stealthburner STLs/README.md):
+// "[a]_" = accent, "[o]_" = opaque (light must not go through: black is usual), no prefix = main (base) color.
+// The X carriage frames and the umbilical / chain anchor come from the printer repo (Voron-2): main color.
 export const SB_PIECES = [
-  ['body', 'Main body (shroud)', 'main'],
-  ['front', 'Printhead front', 'main'],
-  ['rear', 'Printhead rear', 'main'],
-  ['ledcarrier', 'LED carrier and mask', 'main'],
-  ['xcarriage', 'X carriage', 'main'],
-  ['cwbody', 'Clockwork main body', 'main'],
-  ['motorplate', 'Clockwork motor plate', 'main'],
-  ['cover', 'Cable cover', 'main'],
-  ['anchor', 'Umbilical / chain anchor', 'main'],
-  ['guidler', 'Guidler', 'accent'],
-  ['latch', 'Latch', 'accent'],
-  ['shuttle', 'Shuttle', 'accent'],
-  ['small', 'PCB spacer and filament sensor brackets', 'accent'],
+  ['body', 'Main body (top shroud) [a]', 'accent'],          // [a]_stealthburner_main_body.stl
+  ['front', 'Printhead front', 'main'],                      // stealthburner_printhead_revo_voron_front.stl
+  ['rear', 'Printhead rear', 'main'],                        // stealthburner_printhead_revo_voron_rear_cw2.stl
+  ['ledcarrier', 'LED carrier and diffuser mask [o]', 'opaque'], // [o]_stealthburner_LED_carrier / _LED_diffuser_mask
+  ['xcarriage', 'X carriage frames', 'main'],                // Voron-2 x_frame_V2TR_MGN12_left / right
+  ['cwbody', 'Clockwork main body', 'main'],                 // main_body_ecas04.stl
+  ['motorplate', 'Clockwork motor plate', 'main'],           // motor_plate.stl
+  ['cover', 'Cable cover', 'main'],                          // cable_cover.stl
+  ['anchor', 'Umbilical / chain anchor', 'main'],            // cable_anchor_umbilical.stl
+  ['guidler', 'Guidler [a]', 'accent'],                      // [a]_guidler_a / _b
+  ['latch', 'Latch [a]', 'accent'],                          // [a]_latch.stl
+  ['shuttle', 'Latch shuttle [a]', 'accent'],                // [a]_latch_shuttle.stl
+  ['small', 'PCB spacer and hall effect brackets [a]', 'accent'], // [a]_pcb_spacer, [a]_hall_effect_bracket
+  ['inlay', 'Face pattern (2-tone faces only)', 'main'],     // the pattern STL of a community face (SB_FACES)
 ];
-M.sb = Object.fromEntries(SB_PIECES.map(([id, , d]) => [id, (d === 'accent' ? M.thAccent : M.thMain).clone()]));
+export const SB_OPAQUE = '#1b1c1f'; // start color of the "[o]_" pieces: black, so the LED light stays inside
+const sbBaseMat = (d) => (d === 'accent' ? M.thAccent : d === 'opaque' ? M.hw : M.thMain);
+M.sb = Object.fromEntries(SB_PIECES.map(([id, , d]) => [id, sbBaseMat(d).clone()]));
 let sbSplit = null; // the last split choice: null = off
 function syncPieces() {
   for (const [id, , d] of SB_PIECES) {
     const v = sbSplit && sbSplit['sb_' + id];
     if (v && /^#[0-9a-f]{6}$/i.test(v)) M.sb[id].color.set(v);
-    else M.sb[id].color.copy(d === 'accent' ? M.thAccent.color : M.thMain.color);
+    else M.sb[id].color.copy(sbBaseMat(d).color);
+  }
+}
+
+// Stealthburner faces: the stock main body, or a popular community face. A community face is two
+// print files: the main body with the pattern cut out, and the pattern ("inlay"), printed in a
+// second color (2-tone). tools/build_sb_faces.py puts them in models/sb_faces.vsm.gz ("<id>:body",
+// "<id>:inlay"), already moved onto the stock main body. The body takes the main body color
+// (piece 'body'), the pattern the piece 'inlay' color (toolhead main color when split is off).
+// id, name, designer and license, source page
+export const SB_FACES = [
+  ['stock', 'Stock (Voron logo)', 'VoronDesign, GPL-3.0', 'https://github.com/VoronDesign/Voron-Stealthburner'],
+  ['claw', 'Claw marks (2-tone)', 'xdased14x, CC BY 4.0', 'https://www.printables.com/model/374473'],
+  ['hex', 'Hex honeycomb (2-tone)', '3DP-MAMSIH, GPL-3.0', 'https://www.printables.com/model/225153'],
+  ['stripes', 'Stripes (2-tone)', 'Voltex, GPL-3.0', 'https://www.printables.com/model/366998'],
+];
+let sbFace = 'stock';
+const faceHolders = new Set(); // one for each loaded Stealthburner: { stock, group, meshes, redraw }
+let facesFile = null;
+const loadFaces = () => (facesFile = facesFile || loadVsm(MODEL_URL + 'sb_faces.vsm.gz').catch((e) => { facesFile = null; throw e; }));
+async function showFace(h) {
+  const id = sbFace;
+  if (id !== 'stock' && !h.meshes[id]) {
+    try {
+      const set = await loadFaces();
+      if (!h.meshes[id]) {
+        const g = new THREE.Group();
+        g.add(new THREE.Mesh(set[id + ':body'], M.sb.body), new THREE.Mesh(set[id + ':inlay'], M.sb.inlay));
+        h.group.add(g); h.meshes[id] = g;
+      }
+    } catch (e) {
+      console.warn('Stealthburner face not loaded:', e);
+      if (typeof window !== 'undefined' && window.__simError) window.__simError('Stealthburner face did not load: ' + (e && e.message));
+      return;
+    }
+  }
+  if (id !== sbFace) return; // the choice changed while loading: that call shows it
+  h.stock.visible = id === 'stock';
+  for (const [k, g] of Object.entries(h.meshes)) g.visible = k === id;
+  if (h.redraw) h.redraw();
+}
+function setFace(id) {
+  if (!SB_FACES.some(([f]) => f === id)) id = 'stock';
+  const changed = id !== sbFace; sbFace = id;
+  for (const h of faceHolders) {
+    let o = h.group; while (o.parent) o = o.parent;
+    if (!o.isScene) { faceHolders.delete(h); continue; } // an old model, not on the page any more
+    if (changed) showFace(h);
   }
 }
 
 // Cosmetics: the colors people can change. Printed parts follow the Voron-2 STL names
 // ("[a]_" files are accent, the rest primary). Values are '#rrggbb'.
 export const COSMETIC_PARTS = [
-  ['primary', 'Printed parts (primary)', 'Most printed parts: skirts, A/B drives, XY joints, Z drives, Z joints, idlers, clips, brackets'],
-  ['accent', 'Printed parts (accent)', 'Voron "[a]_" files: belt tensioners and guards, Z belt clips, Z drive base plates, fan grills, endstop pods, cable cover, logo'],
-  ['thMain', 'Toolhead (main)', 'Stealthburner and Clockwork printed body. Tick "Split toolhead" for a color for each piece'],
-  ['thAccent', 'Toolhead (accent)', 'Clockwork accent parts: guidler, latch, shuttle, PCB spacer, filament sensor brackets'],
-  ['frame', 'Extrusions (frame)', '2020 aluminium extrusions: black or silver are common'],
-  ['rail', 'Linear rails', 'MGN9 / MGN12 rails: steel, or black (DLC / coated)'],
+  ['primary', 'Printed parts (primary)', 'Print files with no "[a]_" in the name: skirts, A/B drives, front idlers, XY joints, Z drives, Z joints, Z idler brackets, door hinges and handles, panel clips, exhaust housing and grill'],
+  ['accent', 'Printed parts (accent)', 'Voron "[a]_" print files: front idler and Z belt tensioners, Z drive base plates, Z belt clips, belt guards, skirt fan grills, endstop pods, A drive cable cover, cable bridges, exhaust fan grill, filter mounts and cover. Also the front skirt logo'],
+  ['thMain', 'Toolhead (main)', 'Stealthburner printhead front and rear, Clockwork body, motor plate, cable cover, X carriage. Tick "Split toolhead" for a color for each piece'],
+  ['thAccent', 'Toolhead (accent)', 'Stealthburner main body (top shroud), Clockwork guidler, latch, latch shuttle, PCB spacer, hall effect brackets'],
+  ['frame', 'Extrusions (frame)', '2020 extrusions (V2.4, Trident) or 1515 (V0): black or silver are common'],
+  ['rail', 'Linear rails', 'MGN12 / MGN9 (V2.4, Trident) or MGN7 / MGN9 (V0): steel, or black (DLC / coated)'],
   ['motor', 'Stepper motors', 'Motor cases'],
   ['panel', 'Opaque panels', 'Back and bottom panels (ACM / Dibond)'],
 ];
@@ -91,6 +144,7 @@ export function setCosmetics(c) {
   }
   if (c) sbSplit = c.thSplit ? c : null;
   syncPieces();
+  if (c) setFace(c.sbFace || 'stock');
   // the logo letters: accent face, darker sides
   M.logoDark.color.copy(M.red.color).multiplyScalar(0.45);
 }
@@ -191,9 +245,19 @@ export class PrinterModel {
         ptfe: M.ptfe, led: this.ledMat,
       };
       const th = new THREE.Group();
-      for (const [name, geo] of Object.entries(sb)) th.add(new THREE.Mesh(geo, name.startsWith('p:') ? (M.sb[name.slice(2)] || this.thMain) : (mats[name] || M.black)));
+      let stockBody = null;
+      for (const [name, geo] of Object.entries(sb)) {
+        const mesh = new THREE.Mesh(geo, name.startsWith('p:') ? (M.sb[name.slice(2)] || this.thMain) : (mats[name] || M.black));
+        if (name === 'p:body') stockBody = mesh;
+        th.add(mesh);
+      }
       this.toolheadSimple.visible = false;
       this.toolhead.add(th);
+      if (stockBody) { // Stealthburner face choice (SB_FACES)
+        const h = { stock: stockBody, group: th, meshes: {}, redraw: () => this.onChange && this.onChange() };
+        faceHolders.add(h);
+        if (sbFace !== 'stock') showFace(h);
+      }
       const plate = new THREE.Mesh(bed.bed, M.bed);
       plate.scale.set((X + 6) / 355, (Y + 6) / 355, 1);
       plate.position.set(X / 2, Y / 2 - 2, -0.6);
