@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Community Printer: a Voron 2.4 350 that the internet runs</title>
+<meta name="description" content="Help build a real Voron 2.4 350 3D printer that the community controls. Free browser simulator now. Live cameras, votes on filament and upgrades, and open code next.">
+<meta property="og:title" content="The Community Printer">
+<meta property="og:description" content="A real Voron 2.4 350 that the community feeds, votes on and improves. Try the free simulator now.">
+<meta property="og:image" content="https://3dpcommunitee.github.io/voron-sim/launch/img/share.jpg">
+<meta property="og:url" content="https://3dpcommunitee.github.io/voron-sim/launch/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#121212">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="launch.css">
+<script src="config.js"></script>
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="#top"><img src="../favicon.svg" alt="" width="28" height="28"> The Community Printer</a>
+  <nav>
+    <a href="#simulator">Simulator</a>
+    <a href="#printer">Community printer</a>
+    <a href="#money">Money</a>
+    <a href="#roadmap">Roadmap</a>
+    <a href="#faq">FAQ</a>
+  </nav>
+  <a class="btn primary donate small" href="#money">Donate</a>
+</header>
+
+<main id="top">
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-text">
+    <p class="kicker">Open source · Klipper · Voron 2.4 350</p>
+    <h1>One real 3D printer.<br><span>Run by the community.</span></h1>
+    <p class="lead">We will build a Voron 2.4 350 and put it online 24/7. You watch it on live cameras. You "feed" it filament and power. You vote on what it prints, which filament it uses and which upgrade it gets next. You can change its code.</p>
+    <p class="lead">The first part is ready now: a free printer simulator in your browser. It stays free for everyone.</p>
+    <div class="cta">
+      <a class="btn primary big donate" href="#money">Donate to build it</a>
+      <a class="btn big sim-link" href="https://3dpcommunitee.github.io/voron-sim/" target="_blank" rel="noopener">Try the simulator</a>
+    </div>
+    <div class="progress" aria-label="Money raised">
+      <div class="bar"><div class="fill" id="fill"></div></div>
+      <p><b id="raised">$0</b> raised of <b id="goal">$5,000</b> goal · <span id="backers">0</span> backers · <span id="status">Fundraiser opens soon</span></p>
+    </div>
+  </div>
+  <figure class="hero-shot">
+    <img src="img/v5-1-mainsail-printing.png" alt="The simulator running the real Mainsail web interface, printing a file" width="1500" height="950">
+    <figcaption>The simulator today: real Mainsail, simulated Voron 2.4 350.</figcaption>
+  </figure>
+</section>
+
+<!-- WHAT -->
+<section class="band">
+  <div class="three">
+    <div class="card">
+      <h3><span class="num">1</span> Learn for free</h3>
+      <p>Use the simulator. Edit printer.cfg, send G-code, slice a model and watch the print in 3D. You cannot break anything.</p>
+    </div>
+    <div class="card">
+      <h3><span class="num">2</span> Build it together</h3>
+      <p>Your donations buy the parts. We build the printer on camera and show every receipt.</p>
+    </div>
+    <div class="card">
+      <h3><span class="num">3</span> Run it together</h3>
+      <p>The community feeds the printer, votes on prints, filament and upgrades, and sends code changes on GitHub.</p>
+    </div>
+  </div>
+</section>
+
+<!-- SIMULATOR -->
+<section id="simulator">
+  <p class="kicker">Step 1 · Live now · Free</p>
+  <h2>The Voron 2.4 350 simulator</h2>
+  <p class="lead">It runs in your browser. No install, no account. Your files stay on your computer.</p>
+
+  <div class="features">
+    <div><b>Real Mainsail</b><span>The real web interface (v2.19.0) on a simulated printer. Home, jog, heat, macros, print, pause, cancel.</span></div>
+    <div><b>Real Klipper checks</b><span>The real Klipper code runs in WebAssembly. You get the exact Klipper error text for your config and G-code.</span></div>
+    <div><b>printer.cfg editor</b><span>Edit the stock config. Errors show as you type. Click an error to go to the line.</span></div>
+    <div><b>Slicer and preview</b><span>Put models on the 350 x 350 bed, slice them, and see each layer by line type.</span></div>
+    <div><b>3D printer view</b><span>Stealthburner toolhead and bed from the official Voron CAD. Play the print at 1x to 1000x speed.</span></div>
+    <div><b>Learn errors</b><span>Short examples of common Klipper errors: move before home, out of range, cold extrude and more.</span></div>
+  </div>
+
+  <div class="gallery">
+    <figure><img src="img/v4-2-prepare.png" alt="Prepare page: models on the 350 bed" loading="lazy" width="1400" height="900"><figcaption>Prepare: models on the bed</figcaption></figure>
+    <figure><img src="img/v4-6-real-klipper-config-error.png" alt="Real Klipper finds an error in printer.cfg" loading="lazy" width="1128" height="369"><figcaption>Real Klipper finds a config error</figcaption></figure>
+    <figure><img src="img/v4-1-stealthburner.png" alt="3D Stealthburner toolhead over the bed" loading="lazy" width="668" height="558"><figcaption>3D toolhead from the Voron CAD</figcaption></figure>
+  </div>
+
+  <div class="cta">
+    <a class="btn primary sim-link" href="https://3dpcommunitee.github.io/voron-sim/" target="_blank" rel="noopener">Open the simulator</a>
+    <a class="btn gh-link" href="https://github.com/3dpcommunitee/voron-sim" target="_blank" rel="noopener">See the code on GitHub</a>
+  </div>
+
+  <div class="soon">
+    <div>
+      <p class="kicker">Coming soon</p>
+      <h3>Download kit: a virtual printer on your own computer</h3>
+      <p>Real Klipper, a simulated printer board, Moonraker and Mainsail in one Docker package. Your desktop OrcaSlicer connects to it like a real Voron 2.4 350. Use it to test configs and macros before you change your real printer.</p>
+    </div>
+    <span class="tag">In progress</span>
+  </div>
+</section>
+
+<!-- COMMUNITY PRINTER -->
+<section id="printer" class="band">
+  <p class="kicker">Step 2 · This fundraiser</p>
+  <h2>The community printer</h2>
+  <p class="lead">A real, stock Voron 2.4 350 with a web page that everyone can use. Here is what the page will do.</p>
+
+  <div class="features">
+    <div><b>24/7 live cameras</b><span>A chamber camera and a wide camera. Watch every print, day and night.</span></div>
+    <div><b>Feed the printer</b><span>Small donations pay for power and filament. A meter shows how much "food" the printer has left.</span></div>
+    <div><b>Vote on filament</b><span>Pick the next color and type. Or give money for filament only.</span></div>
+    <div><b>Vote on upgrades</b><span>Give to the upgrade fund and up-vote the next upgrade. The top upgrade gets built on camera.</span></div>
+    <div><b>Print queue</b><span>Send a model. The community votes. Safe, checked files print next.</span></div>
+    <div><b>Community chat</b><span>Talk with other people while you watch. Moderators keep it clean.</span></div>
+  </div>
+
+  <div class="safety">
+    <h3>Safety first: the printer runs 24/7, so it must watch itself</h3>
+    <div class="four">
+      <div class="card small"><b>Fire suppression</b><span>An automatic extinguisher over the printer. Smoke and heat detectors cut the power at once.</span></div>
+      <div class="card small"><b>Clean air</b><span>A Nevermore filter in the chamber and a HEPA and carbon air cleaner in the room. Air sensors show VOC and dust levels live.</span></div>
+      <div class="card small"><b>Monitoring</b><span>Home Assistant watches temperatures, power use, smoke and air. It stops the printer and sends alarms if a value is wrong.</span></div>
+      <div class="card small"><b>Power backup</b><span>A UPS battery keeps the safety systems and cameras on during a power cut.</span></div>
+    </div>
+  </div>
+
+  <div class="mockups" id="mockups">
+    <a class="mock" href="../mockups/#live" target="_blank" rel="noopener">
+      <img src="img/mock-live.jpg" alt="Mockup: live camera, donor month banner, feed meter, up next and chat" loading="lazy" width="960" height="533">
+      <b>Live page</b><span>Camera, feed meter, up next, chat</span>
+    </a>
+    <a class="mock" href="../mockups/#live" target="_blank" rel="noopener">
+      <img class="fit" src="img/mock-safety.jpg" alt="Mockup: Home Assistant safety and air panel" loading="lazy" width="960" height="280">
+      <b>Safety and air panel</b><span>Home Assistant: smoke, heat, VOC, PM2.5, power, UPS, extinguisher</span>
+    </a>
+    <a class="mock" href="../mockups/#queue" target="_blank" rel="noopener">
+      <img src="img/mock-queue.jpg" alt="Mockup: print queue with votes and the 6-step file check" loading="lazy" width="960" height="573">
+      <b>Print queue</b><span>Vote on checked files. No raw G-code</span>
+    </a>
+    <a class="mock" href="../mockups/#funds" target="_blank" rel="noopener">
+      <img src="img/mock-funds.jpg" alt="Mockup: public funds page with the $5,000 safety-first budget" loading="lazy" width="960" height="533">
+      <b>Funds</b><span>Every donation and every receipt, in public</span>
+    </a>
+  </div>
+  <p class="note">Click a card to open the clickable mockups. They are designs with sample data only. The live site comes after the printer is built.</p>
+</section>
+
+<!-- MONEY -->
+<section id="money">
+  <p class="kicker">Where your money goes</p>
+  <h2>Goal: <span id="goal2">$5,000</span> to build the printer and run it for the first year</h2>
+  <p class="lead">Safety comes first. About a quarter of the money goes to fire suppression, clean air and monitoring, because this printer runs 24/7 with nobody in the room. We will post every receipt. Prices change, so the real numbers can be a little different.</p>
+
+  <div class="money">
+    <table class="costs">
+      <thead><tr><th>Item</th><th class="why">Why</th><th class="r">Cost</th></tr></thead>
+      <tbody>
+        <tr><td><i class="dot c1"></i>Voron 2.4 350 kit</td><td class="why">Frame, motors, Octopus board, Stealthburner, hotend, bed. Shipping and tax included</td><td class="r">$1,700</td></tr>
+        <tr><td><i class="dot c4"></i>Fire safety and suppression</td><td class="why">Automatic fire extinguisher over the printer, smoke and heat detectors, thermal fuse, auto power cut, metal tray under the printer</td><td class="r">$450</td></tr>
+        <tr><td><i class="dot c2"></i>Air purification</td><td class="why">Nevermore filter in the chamber, HEPA and carbon air cleaner in the room, air sensors (VOC and PM2.5)</td><td class="r">$350</td></tr>
+        <tr><td><i class="dot c3"></i>Monitoring and Home Assistant</td><td class="why">Home Assistant computer, Zigbee radio, power-meter smart plugs, temperature and humidity sensors, alarms to phone</td><td class="r">$300</td></tr>
+        <tr><td><i class="dot c5"></i>Cameras and printer host</td><td class="why">2 to 3 cameras, LED light, mounts, Raspberry Pi 5 with SSD</td><td class="r">$350</td></tr>
+        <tr><td><i class="dot c6"></i>Power backup</td><td class="why">UPS battery, so a power cut does not stop the safety systems</td><td class="r">$150</td></tr>
+        <tr><td><i class="dot c7"></i>Filament, first 6 months</td><td class="why">About 18 spools (PLA, PETG, ABS, ASA)</td><td class="r">$350</td></tr>
+        <tr><td><i class="dot c8"></i>Spare parts and tools</td><td class="why">Nozzles, belts, fans, PEI sheet, thermistors, crimpers</td><td class="r">$250</td></tr>
+        <tr><td><i class="dot c9"></i>Website and servers, 1 year</td><td class="why">Server for the community site and chat, domain name, email</td><td class="r">$250</td></tr>
+        <tr><td><i class="dot c10"></i>Subscriptions and power</td><td class="why">Coding and stream tools for 1 year, printer power for the first 6 months</td><td class="r">$350</td></tr>
+        <tr><td><i class="dot c11"></i>Fees</td><td class="why">Crowdfund and card fees (about 5%)</td><td class="r">$250</td></tr>
+        <tr><td><i class="dot c12"></i>Reserve</td><td class="why">For parts that break or cost more than planned. Unused money goes to the upgrade fund</td><td class="r">$250</td></tr>
+      </tbody>
+      <tfoot><tr><td>Total goal</td><td class="why"></td><td class="r">$5,000</td></tr></tfoot>
+    </table>
+    <div class="split" aria-hidden="true">
+      <div class="stack">
+        <i class="c1" style="flex:1700"></i><i class="c4" style="flex:450"></i><i class="c2" style="flex:350"></i><i class="c3" style="flex:300"></i><i class="c5" style="flex:350"></i><i class="c6" style="flex:150"></i><i class="c7" style="flex:350"></i><i class="c8" style="flex:250"></i><i class="c9" style="flex:250"></i><i class="c10" style="flex:350"></i><i class="c11" style="flex:250"></i><i class="c12" style="flex:250"></i>
+      </div>
+      <div class="rules">
+        <h3>Our money rules</h3>
+        <ul>
+          <li>Every dollar in and out is shown on a public list.</li>
+          <li>Money for filament buys filament only. Money for upgrades buys upgrades only.</li>
+          <li>Money above the goal goes to the upgrade fund. The community votes on how to use it.</li>
+          <li>The crowdfund site takes a fee. It is in the table, and we show it on the list too.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="after">
+    <h3>After the build: monthly "food" for the printer</h3>
+    <div class="three">
+      <div class="card small"><b>Power</b><span>About $25 to $40 a month at 24/7 printing</span></div>
+      <div class="card small"><b>Filament</b><span>About $60 to $120 a month, by community vote</span></div>
+      <div class="card small"><b>Upgrades</b><span>Any amount. The top-voted upgrade is next</span></div>
+    </div>
+  </div>
+
+  <div class="wall">
+    <h3>Supporters wall</h3>
+    <p class="small" id="wall-empty">Be the first name here.</p>
+    <ul id="wall"></ul>
+  </div>
+
+  <div class="donate-box">
+    <div>
+      <h3>Help build the community printer</h3>
+      <p id="donate-text">The fundraiser page opens soon. Star the project on GitHub to get the news first.</p>
+    </div>
+    <a class="btn primary big donate" id="donate-main" href="#money">Donate: coming soon</a>
+  </div>
+</section>
+
+<!-- ROADMAP -->
+<section id="roadmap" class="band">
+  <p class="kicker">Roadmap</p>
+  <h2>What is done and what is next</h2>
+  <ol class="road">
+    <li class="done"><b>Browser simulator</b><span>Real Mainsail, real Klipper checks, slicer, 3D view, printer.cfg editor. Free for everyone.</span><em>Done</em></li>
+    <li class="now"><b>Download kit</b><span>Virtual Voron on your own computer. OrcaSlicer connects to it. Free for everyone.</span><em>In progress</em></li>
+    <li class="now"><b>Crowdfund</b><span>This page. Raise $5,000 to build the printer, the safety systems and the site.</span><em>Now</em></li>
+    <li><b>Live build, donors only</b><span>We build the printer and the safety systems on a private live stream for donors. Ask questions in the chat.</span><em>After the goal</em></li>
+    <li><b>Calibrate and test</b><span>Tune the printer and test every safety system: fire, smoke, air, power cut. Then we share it on Reddit, Discord and other maker sites.</span><em>After the build</em></li>
+    <li><b>Donor month</b><span>For the first month, donors control the printer: they pick and queue the prints.</span><em>First month</em></li>
+    <li><b>Open to everyone</b><span>The community site goes public: cameras, feed meter, votes, print queue, chat, public money list.</span><em>Next</em></li>
+    <li><b>Android app</b><span>The simulator and the community printer on your phone.</span><em>Later</em></li>
+  </ol>
+</section>
+
+<!-- FAQ -->
+<section id="faq">
+  <p class="kicker">Questions</p>
+  <h2>FAQ</h2>
+  <details><summary>Can people on the internet break the printer?</summary><p>No. Nobody gets direct control, also not donors. They vote and send files. The server checks each file (size, temperatures, bed limits) before it prints, and the safety parts can cut the power. The simulator already uses the real Klipper checks.</p></details>
+  <details><summary>Is the code open?</summary><p>Yes. All code is on GitHub under the GPL-3.0 license. Anyone can read it, copy it, and send a change.</p></details>
+  <details><summary>Do I need to own a printer to use the simulator?</summary><p>No. The simulator is free and runs in any modern browser, also on phones.</p></details>
+  <details><summary>What happens if the goal is not reached?</summary><p>We will post what we got and build as much as we can. If the platform is all-or-nothing (like Kickstarter), you are not charged.</p></details>
+  <details><summary>What do I get if I donate?</summary><p>The simulator and the download kit are free for everyone, with or without a donation. Donors get: (1) a private live stream of the full printer build, with chat; (2) the first month of control: donors pick and queue the prints after calibration and testing; (3) your name on the supporters wall (or stay anonymous) and a supporter badge in the chat. Donations are gifts. They are not tax-deductible.</p></details>
+  <details><summary>How do donors "control" the printer?</summary><p>Donors use the community site, not the printer itself. You send a model file and pick it in the queue. The server checks every file (size, temperatures, bed limits) before it prints. The safety systems and an operator can stop a print at any time.</p></details>
+  <details><summary>Is this the official Voron project?</summary><p>No. Voron is an open-source printer design by Voron Design. This is a community project that uses that design. We are not part of Voron Design.</p></details>
+</section>
+
+</main>
+
+<footer>
+  <p><b>The Community Printer</b> · Open source (GPL-3.0) · <a class="gh-link" href="https://github.com/3dpcommunitee/voron-sim">GitHub</a> · <a class="sim-link" href="https://3dpcommunitee.github.io/voron-sim/">Simulator</a></p>
+  <p class="small">Not part of Voron Design. Voron, Klipper, Mainsail and Moonraker are open-source projects of their owners. Costs on this page are plans, not final prices.</p>
+</footer>
+
+<script src="launch.js"></script>
+</body>
+</html>
