@@ -51,7 +51,7 @@ function showPage(name) {
   if (name === 'prepare' && prep) prep.show();
   if (name === 'preview' && preview) preview.show();
   if (name === 'mainsail') { const f = $('mainsail-frame'); if (!f.src) f.src = 'mainsail/index.html'; }
-  if (name === 'cosmetics') { const f = $('cosmetics-frame'); if (!f.src) f.src = 'cosmetics.html'; }
+  if (name === 'cosmetics') { const f = $('cosmetics-frame'); if (!f.src) f.src = 'cosmetics.html?t=' + Date.now(); } // ?t: never an old cached page in the frame
   if (name === 'home') renderHome();
   if (name === 'project') renderProject();
   if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);

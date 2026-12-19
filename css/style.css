@@ -360,3 +360,6 @@ a.btn { text-decoration: none; }
 #page-mainsail .viewer-card { flex: none; }
 #page-mainsail .viewer-card .canvas { height: min(48vh, 520px); min-height: 240px; }
 #page-mainsail .ms-frame { flex: none; height: calc(100vh - var(--ob, 0px) - 90px); min-height: 480px; }
+
+/* Windows high contrast (forced colors): color swatches, color inputs and 3D / preview canvases keep their real colors */
+canvas, .swatch, input[type=color], .chart-legend i { forced-color-adjust: none; }
