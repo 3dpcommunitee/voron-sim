@@ -16,6 +16,9 @@ from OCP.BRepBndLib import BRepBndLib
 
 src, out = sys.argv[1], sys.argv[2]
 SKIP = re.compile(sys.argv[3]) if len(sys.argv) > 3 else None
+# KEEP (env, regex): mesh only the leaves whose name (without the ':n' copy numbers) matches
+# (for big assemblies with many options)
+KEEP = re.compile(__import__('os').environ['KEEP']) if __import__('os').environ.get('KEEP') else None
 t = time.time()
 doc = TDocStd_Document(TCollection_ExtendedString("XmlOcaf"))
 r = STEPCAFControl_Reader(); r.SetNameMode(True); r.SetColorMode(True)
@@ -51,7 +54,7 @@ for nm, shp in leaves:
     if bb.IsVoid():
         continue
     mn_, mx_ = bb.CornerMin(), bb.CornerMax(); b = [mn_.X(), mn_.Y(), mn_.Z(), mx_.X(), mx_.Y(), mx_.Z()]
-    keep = not (SKIP and SKIP.search(nm))
+    keep = not (SKIP and SKIP.search(nm)) and not (KEEP and not KEEP.search(re.sub(r':\d+', '', nm)))
     info.append({"tag": tag, "name": nm, "bb": b, "keep": keep})
     if not keep:
         continue

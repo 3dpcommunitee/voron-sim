@@ -5,6 +5,7 @@ import * as THREE from '../vendor/three.bundle.min.js';
 import { Viewer } from './viewer.js';
 import { openPicker, closePicker, pickerOpenFor, isHex } from './color-picker.js';
 import { COSMETIC_PARTS, SB_PIECES, COSMETIC_PRESETS, COSMETIC_DEFAULT, COSMETIC_PRINTERS, setCosmetics, loadStillPrinter } from './printer-model.js';
+import { ADDON_PARTS, ADDON_DEFAULT, maxTools } from './addons.js';
 
 const KEY = 'voronsim.cosmetics';
 // Default 1 / 2 / 3: three shared colors. A part (or toolhead piece) with "1", "2" or "3" ticked
@@ -20,6 +21,11 @@ function fromHash() {
   for (const [k] of COSMETIC_PARTS) { const v = h.get(k); if (v && /^[0-9a-f]{6}$/i.test(v)) c[k] = '#' + v.toLowerCase(); }
   for (const [id] of SB_PIECES) { const v = h.get('sb_' + id); if (v && /^[0-9a-f]{6}$/i.test(v)) c['sb_' + id] = '#' + v.toLowerCase(); }
   if (h.get('split') === '1') c.thSplit = true;
+  for (const [k] of ADDON_PARTS) { const v = h.get(k); if (v && /^[0-9a-f]{6}$/i.test(v)) c[k] = '#' + v.toLowerCase(); }
+  if (h.has('bt')) c.bt = h.get('bt') === '1';
+  if (h.has('sc')) c.sc = parseInt(h.get('sc'), 10) || 0;
+  if (h.has('fx')) c.fx = h.get('fx') === '1';
+  if (h.has('knomi')) c.knomi = h.get('knomi') === '1';
   for (const n of DEFS) { const v = h.get('d' + n); if (v && /^[0-9a-f]{6}$/i.test(v)) c['def' + n] = '#' + v.toLowerCase(); }
   const lk = h.get('links');
   if (lk) { c.link = {}; for (const pair of lk.split(',')) { const [k, n] = pair.split(':'); if (k && DEFS.includes(+n)) c.link[k] = +n; } }
@@ -32,7 +38,7 @@ function fromHash() {
 function load() {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { /* ignore */ }
-  return { ...COSMETIC_DEFAULT, ...saved, ...(fromHash() || {}) };
+  return { ...COSMETIC_DEFAULT, ...ADDON_DEFAULT, ...saved, ...(fromHash() || {}) };
 }
 let colors = load();
 // first time with defaults: Default 1 = primary, 2 = accent, 3 = frame color, and the
@@ -49,7 +55,13 @@ function initDefaults(c) {
 function resolveLinks() {
   for (const [k, n] of Object.entries(colors.link || {})) if (isHex(colors['def' + n])) colors[k] = colors['def' + n];
 }
-colors = initDefaults(colors); resolveLinks();
+colors = initDefaults(colors);
+// add-on parts (new in this version): Box Turtle and docks start on Default 1 / 2, once
+if (!colors.addonLinks) {
+  colors.addonLinks = 1;
+  for (const [k, n] of [['btMain', 1], ['btAccent', 2], ['scDock', 1]]) if (!(k in colors.link)) colors.link[k] = n;
+}
+resolveLinks();
 
 const viewer = new Viewer($('view'));
 viewer.grid && (viewer.grid.visible = false);
@@ -71,8 +83,9 @@ function fitStill() {
 const front = () => {
   if (still) { fitStill(); return; }
   const n = viewer.size[0], k = n / 350; // same view for every Voron 2.4 size
-  viewer.camera.position.set(n / 2, -1250 * k, 420 * k);
-  viewer.controls.target.set(n / 2, 200 * k, 170 * k);
+  const bt = colors.bt ? 1 : 0; // Box Turtle on top: a little higher and farther
+  viewer.camera.position.set(n / 2, -1250 * k - bt * 350, 420 * k + bt * 160);
+  viewer.controls.target.set(n / 2, 200 * k, 170 * k + bt * 130);
   viewer.controls.update(); viewer.render();
 };
 front();
@@ -144,6 +157,46 @@ if (!$('c-defs')) {
 }
 for (const n of DEFS) makeRow($('c-defs'), 'def' + n, 'Default ' + n, DEF_HELP[n] + ': all parts with "' + n + '" ticked use it', false);
 for (const [k, label, help] of COSMETIC_PARTS) makeRow($('c-parts'), k, label, help);
+
+// Add-ons (Voron 2.4 only): Box Turtle, StealthChanger tools + docks, FilamATrix cutter.
+// Made here (not in the HTML), so an old cached cosmetics.html works too.
+const addonBox = document.createElement('div'); addonBox.id = 'c-addons';
+{
+  const sec = document.createElement('div'); sec.className = 'sec'; sec.textContent = 'Add-ons (Voron 2.4)';
+  const mk = (html) => { const d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; };
+  addonBox.append(sec,
+    mk('<label class="chk"><input type="checkbox" id="c-bt"> Box Turtle on top (4 lanes, LEDs)</label>'),
+    mk('<div id="c-bt-parts" class="sub" hidden></div>'),
+    mk('<label class="chk"><input type="checkbox" id="c-knomi"> KNOMI round LCD on the toolhead face</label>'),
+    mk('<p class="muted" id="c-knomi-note" style="margin:0 0 6px 26px">On every StealthChanger tool too. The simulator adds the KNOMI macros (BIGTREETECH KNOMI.cfg) to printer.cfg.</p>'),
+    mk('<label class="chk">StealthChanger tools <select id="c-sc" aria-label="StealthChanger tools" style="width:auto;margin:0 0 0 6px"></select></label>'),
+    mk('<div id="c-sc-parts" class="sub" hidden></div>'),
+    mk('<label class="chk"><input type="checkbox" id="c-fx"> FilamATrix filament cutter</label>'),
+    mk('<p class="muted" style="margin:4px 0 0">From the open source files: ArmoredTurtle Box Turtle, DraftShift StealthChanger and Modular Dock, thunderkeys FilamATrix, BIGTREETECH KNOMI.</p>'));
+  $('c-parts').previousElementSibling.before(addonBox);
+  for (const [k, label, help, grp] of ADDON_PARTS) makeRow($(grp === 'bt' ? 'c-bt-parts' : 'c-sc-parts'), k, label, help);
+}
+function showAddons() {
+  const id = $('c-printer').value, v24 = isV24(id);
+  addonBox.hidden = !v24;
+  const n = v24 ? maxTools(COSMETIC_PRINTERS[id].size[0]) : 6;
+  const sel = $('c-sc');
+  if (sel.options.length !== n) {
+    sel.textContent = '';
+    for (let i = 0; i <= n; i++) { if (i === 1) continue; const o = document.createElement('option'); o.value = i; o.textContent = i ? i + ' tools' : 'Off'; sel.append(o); }
+  }
+  const sc = Math.min(n, colors.sc || 0);
+  sel.value = String(sc >= 2 ? sc : 0);
+  $('c-bt').checked = !!colors.bt; $('c-fx').checked = !!colors.fx; $('c-knomi').checked = !!colors.knomi;
+  $('c-bt-parts').hidden = !colors.bt;
+  $('c-sc-parts').hidden = !(sc >= 2);
+  // tool colors: T1 .. T(n-1)
+  for (let i = 1; i <= 5; i++) { const r = rows['scTool' + i]; if (r) r.sw.closest('.part').hidden = i >= sc; }
+}
+$('c-bt').addEventListener('change', (e) => { colors.bt = e.target.checked; showAddons(); apply(); if (!still) setTimeout(front, 300); });
+$('c-fx').addEventListener('change', (e) => { colors.fx = e.target.checked; showAddons(); apply(); });
+$('c-knomi').addEventListener('change', (e) => { colors.knomi = e.target.checked; showAddons(); apply(); });
+$('c-sc').addEventListener('change', (e) => { colors.sc = parseInt(e.target.value, 10) || 0; showAddons(); apply(); });
 // Split toolhead: one color for each printed piece of the Stealthburner and Clockwork.
 // Off: the pieces go back to the toolhead main / accent colors (the piece colors are kept for next time).
 const sbPieces = {};
@@ -166,12 +219,15 @@ $('c-split').addEventListener('change', () => {
 });
 // on the still printers (Trident, V0) the toolhead is one model: split works on the Voron 2.4 only
 const isV24 = (id) => !!(COSMETIC_PRINTERS[id] && COSMETIC_PRINTERS[id].size);
-const splitAvail = (id) => { $('c-split-row').hidden = !isV24(id); $('c-sb-parts').hidden = !isV24(id) || !colors.thSplit; };
+const splitAvail = (id) => { $('c-split-row').hidden = !isV24(id); $('c-sb-parts').hidden = !isV24(id) || !colors.thSplit; showAddons(); };
 showSplit();
+showAddons();
 function setAll(c) {
-  const { thSplit, link, def3 } = colors;
+  const { thSplit, link, def3, addonLinks, bt, sc, fx, knomi } = colors;
+  const keep = Object.fromEntries(ADDON_PARTS.map(([k]) => [k, colors[k]]));
   // a preset or the Voron default: Default 1 / 2 take its primary / accent color; links stay
-  colors = { ...COSMETIC_DEFAULT, ...c, thSplit, link, def1: c.primary, def2: c.accent, def3 };
+  // (the add-on choices and colors stay too)
+  colors = { ...COSMETIC_DEFAULT, ...keep, ...c, thSplit, link, def1: c.primary, def2: c.accent, def3, addonLinks, bt, sc, fx, knomi };
   // the pieces follow the new main / accent colors
   for (const [id, d] of Object.entries(sbPieces)) colors['sb_' + id] = sbBase(d);
   resolveLinks();
@@ -193,6 +249,13 @@ $('c-share').addEventListener('click', async () => {
   const lk = Object.entries(colors.link || {}).map(([k, n]) => k + ':' + n).join(',');
   if (lk) h.set('links', lk);
   if (colors.thSplit) { h.set('split', '1'); for (const [id] of SB_PIECES) if (colors['sb_' + id]) h.set('sb_' + id, colors['sb_' + id].slice(1)); }
+  if (colors.knomi) h.set('knomi', '1');
+  if (colors.bt || colors.sc || colors.fx) {
+    if (colors.bt) h.set('bt', '1');
+    if (colors.sc) h.set('sc', String(colors.sc));
+    if (colors.fx) h.set('fx', '1');
+    for (const [k, , , grp] of ADDON_PARTS) if ((grp === 'bt' && colors.bt) || (grp === 'sc' && colors.sc)) h.set(k, colors[k].slice(1));
+  }
   h.set('printer', $('c-printer').value);
   let base = location.href.split('#')[0];
   try { if (window.top !== window && window.top.location.origin === location.origin) base = new URL('cosmetics.html', location.href).href; } catch { /* other origin */ }
@@ -239,7 +302,7 @@ async function pickPrinter(id) {
 }
 $('c-printer').addEventListener('change', (e) => pickPrinter(e.target.value));
 { let id = new URLSearchParams(location.hash.slice(1)).get('printer') || ''; try { id = id || localStorage.getItem('voronsim.cosmetics.printer') || 'v24'; } catch { id = 'v24'; }
-  if (!COSMETIC_PRINTERS[id]) id = 'v24'; $('c-printer').value = id; if (id !== 'v24') pickPrinter(id); }
+  if (!COSMETIC_PRINTERS[id]) id = 'v24'; $('c-printer').value = id; if (id !== 'v24') pickPrinter(id); showAddons(); }
 const panels = () => { panelsStill(); viewer.model.setPanels($('c-glass').checked, $('c-opaque').checked); try { localStorage.setItem('voronsim.cosmetics.panels', JSON.stringify([$('c-glass').checked, $('c-opaque').checked])); } catch { /* ignore */ } };
 try { const pv = JSON.parse(localStorage.getItem('voronsim.cosmetics.panels') || 'null'); if (pv) { $('c-glass').checked = pv[0]; $('c-opaque').checked = pv[1]; } } catch { /* ignore */ }
 $('c-glass').addEventListener('change', panels);

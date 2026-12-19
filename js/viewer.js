@@ -266,6 +266,7 @@ export class Viewer {
     this.n = n;
     this.segments = segments;
     this.info = info;
+    this.adLog = opts.adLog || null; // add-on states with their time (tool changes, lane LEDs)
     this.tEnd = new Float64Array(n);
     for (let i = 0; i < n; i++) this.tEnd[i] = info[i].t0 + info[i].dt;
     this.totalTime = n ? this.tEnd[n - 1] : 0;
@@ -421,7 +422,18 @@ export class Viewer {
       }
     }
     this.k = k;
+    this.showAddons(t);
     this.setToolhead(p[0], p[1], p[2], type);
+  }
+
+  // the add-on state (StealthChanger active tool, Box Turtle lane LEDs) at time t
+  showAddons(t) {
+    const L = this.adLog;
+    if (!L || !L.length || !this.model.addons) return;
+    let lo = 0, hi = L.length - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (L[mid].t <= t + 1e-9) lo = mid; else hi = mid - 1; }
+    const ad = L[lo].ad;
+    if (ad !== this.lastAd) { this.lastAd = ad; this.model.addons.setSim(ad); }
   }
 
   setToolhead(x, y, z, type = 'idle') {
@@ -430,6 +442,7 @@ export class Viewer {
     this.model.setEndstops(Math.abs(x - e[0]) < 0.05, Math.abs(y - e[1]) < 0.05,
       Math.abs(z - e[2]) < 0.05 && Math.hypot(x - this.zPinXY[0], y - this.zPinXY[1]) < 2);
     this.model.setLed(LED[type] || LED.idle);
+    if (this.model.addons) this.model.addons.setMotion(type);
     this.toolPos = [x, y, z];
     this.render();
   }
