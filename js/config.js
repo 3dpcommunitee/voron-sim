@@ -1,3 +1,4 @@
+import { PRINTERS, v24SizeOf, v24Values } from './sizes.js';
 // printer.cfg parser and checker.
 // The parser follows the rules that Klipper uses (Python ConfigParser rules):
 //  - "[section]" starts a section
@@ -512,11 +513,15 @@ export function checkConfig(text) {
         }
       }
     }
-    if ((axis === 'x' || axis === 'y') && !Number.isNaN(pmax) && pmax !== 350) {
-      out.push(info((get(name, 'position_max') || sec).line, name, 'position_max', `A Voron 2.4 350 has position_max: 350 on X and Y. This file has ${pmax}.`));
+    if ((axis === 'x' || axis === 'y') && !Number.isNaN(pmax) && !PRINTERS.v24.sizes.includes(pmax)) {
+      out.push(info((get(name, 'position_max') || sec).line, name, 'position_max', `A Voron 2.4 has position_max: 250, 300 or 350 on X and Y (the printer size). This file has ${pmax}.`));
     }
-    if (axis === 'z' && !Number.isNaN(pmax) && pmax > 340) {
-      out.push(warn((get(name, 'position_max') || sec).line, name, 'position_max', `A Voron 2.4 350 has about 310 mm of Z travel. ${pmax} can crash the gantry into the top.`));
+    if (axis === 'z' && !Number.isNaN(pmax)) {
+      const size = v24SizeOf(num('stepper_x', 'position_max', NaN), num('stepper_y', 'position_max', NaN));
+      const zmax = size ? PRINTERS.v24.z[size] : 310;
+      if (pmax > zmax + 30) {
+        out.push(warn((get(name, 'position_max') || sec).line, name, 'position_max', `A Voron 2.4 ${size || 350} has about ${zmax} mm of Z travel. ${pmax} can crash the gantry into the top.`));
+      }
     }
   }
   // Step distance sanity (resolution)
@@ -646,10 +651,12 @@ export function checkConfig(text) {
     }
     const gc = qgl.options.get('gantry_corners');
     const g = gc ? parsePoints(gc.value) : null;
-    if (g && g.length === 2 && xmax === 350) {
+    const gsize = v24SizeOf(xmax, ymax);
+    if (g && g.length === 2 && gsize) {
       const [[a, b], [c, d]] = g;
-      if (a !== -60 || b !== -10 || c !== 410 || d !== 420) {
-        out.push(info(gc.line, 'quad_gantry_level', 'gantry_corners', `Stock gantry_corners for a 350 are -60,-10 and 410,420.`));
+      const [[sa, sb], [sc, sd]] = v24Values(gsize).corners;
+      if (a !== sa || b !== sb || c !== sc || d !== sd) {
+        out.push(info(gc.line, 'quad_gantry_level', 'gantry_corners', `Stock gantry_corners for a ${gsize} are ${sa},${sb} and ${sc},${sd}.`));
       }
     }
   }

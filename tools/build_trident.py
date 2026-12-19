@@ -1,16 +1,23 @@
 # Build the Voron Trident (250 size) Cosmetics model from the Trident STEP meshes
 # (mesh.npz + mesh.json from ocp_mesh.py). Still model, one VSM1 file, one sub mesh per
 # material. Printed parts: the Trident CAD names its accent parts "[a]_" like the print files.
-# Usage: build_trident.py <dir with mesh.npz/json> <out .vsm.gz>
+# Usage: build_trident.py <dir with mesh.npz/json> <out .vsm.gz> [250|300|350]
+# The CAD is the 250 size with skirts for all three sizes. 300 / 350: the model is made bigger
+# like tools/build_frame350.py: +50 / +100 mm on X and Y, cut at the bed centre. Long parts
+# (extrusions, rails, belts, panels, bed) are stretched; small parts and small assemblies move
+# with the side their centre is on; parts across the cut move half. Z is the same for all sizes.
 import sys, json, re, struct, gzip
 import numpy as np
 import trimesh
 
 src, out = sys.argv[1], sys.argv[2]
+SIZE = int(sys.argv[3]) if len(sys.argv) > 3 else 250
+GROW = float(SIZE - 250)
 data = np.load(src + '/mesh.npz')
 info = {x['tag']: x for x in json.load(open(src + '/mesh.json'))}
 
-SKIP = [r'/Tools:', r'_(300|350)(_x2)?:\d+$', r'/skirt_corner_[ab](_x2)?:', r'/z_carriage_(left|right|rear):',
+OTHER = '|'.join(str(x) for x in (250, 300, 350) if x != SIZE)
+SKIP = [r'/Tools:', r'_(' + OTHER + r')(_x2)?:\d+$', r'/skirt_corner_[ab](_x2)?:', r'/z_carriage_(left|right|rear):',
         r'Foam Tape', r'Mini12864 Assembly:\d+$', r'/Panel:\d+$']
 
 
@@ -42,12 +49,59 @@ def material(n):
     return 'thmain' if th else 'primary'
 
 
+# bed centre in the CAD: the cut for the bigger sizes
+_bed = [x['bb'] for x in info.values() if 'MIC6 Bed' in x['name'] and '=>' in x['name']]
+SPLIT = np.array([(_bed[0][0] + _bed[0][3]) / 2, (_bed[0][1] + _bed[0][4]) / 2]) if _bed else np.array([-195.0, 156.0])
+print('size', SIZE, 'split', np.round(SPLIT))
+# boxes of small assemblies (they move as one block) and of the cable chains (links spread out)
+ASM = {}
+for _x in info.values():
+    if not _x.get('keep', True) or any(re.search(_s, _x['name']) for _s in SKIP): continue
+    _b = np.array(_x['bb'], dtype=float); _p = _x['name'].split('/')
+    for _d in range(2, len(_p)):
+        _k = '/'.join(_p[:_d])
+        ASM[_k] = np.concatenate([np.minimum(ASM[_k][:3], _b[:3]), np.maximum(ASM[_k][3:], _b[3:])]) if _k in ASM else _b
+
+
+def grow_half(v, a, lo, hi, right, grow):
+    # a wide panel on one side of the cut (front door): it gets wider by grow/2 to the middle,
+    # so the two doors meet again (no gap in the middle)
+    k = (hi[a] - lo[a] + grow / 2) / (hi[a] - lo[a])
+    if right: v[:, a] = hi[a] + grow - (hi[a] - v[:, a]) * k
+    else: v[:, a] = lo[a] + (v[:, a] - lo[a]) * k
+
+def place(n, v):
+    if GROW == 0: return v
+    m = material(n)
+    lo, hi = v.min(0), v.max(0)
+    p = n.split('/')
+    chain = next(('/'.join(p[:d]) for d in range(2, len(p)) if '10x11 Chain' in p[d - 1]), None)
+    if m not in ('frame', 'belt', 'steel', 'glass', 'panel', 'ptfe', 'pei') and 'MIC6 Bed' not in n:
+        for d in range(len(p) - 1, 1, -1):   # biggest small assembly that holds this part
+            ab = ASM.get('/'.join(p[:d]))
+            if ab is not None and np.all(ab[3:] - ab[:3] < 200): lo, hi = ab[:3], ab[3:]
+    v = v.copy(); c = (lo + hi) / 2; ext = hi - lo
+    long_part = m in ('frame', 'belt', 'steel', 'glass', 'panel', 'ptfe', 'pei') or 'MIC6 Bed' in n
+    for a in (0, 1):
+        sp = SPLIT[a]
+        if chain is not None:
+            cb = ASM[chain]
+            if cb[a] + 30 < sp < cb[3 + a] - 30:   # links spread along the longer chain
+                v[:, a] += (c[a] - cb[a]) * GROW / (cb[3 + a] - cb[a]); continue
+        if lo[a] + 30 < sp < hi[a] - 30:
+            if long_part or ext[a] > 200: v[v[:, a] > sp, a] += GROW
+            else: v[:, a] += GROW / 2
+        elif m in ('glass', 'panel') and ext[a] > 100: grow_half(v, a, lo, hi, c[a] > sp, GROW)
+        elif c[a] > sp: v[:, a] += GROW
+    return v
+
+
 buckets = {}
 for key in data.files:
     if key[0] != 'v': continue
     tag = int(key[1:]); n = info[tag]['name']
     if any(re.search(s, n) for s in SKIP): continue
-    buckets.setdefault(material(n), []).append((data[key].astype(np.float64), data['f%d' % tag]))
+    buckets.setdefault(material(n), []).append((place(n, data[key].astype(np.float64)), data['f%d' % tag]))
 
 # place: bed centre at x/y 175 (like the 2.4 view), frame bottom near z -130
 allv = np.concatenate([v for parts in buckets.values() for v, _ in parts])

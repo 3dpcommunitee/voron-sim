@@ -1,4 +1,4 @@
-// Cosmetics page: a still 3D Voron 2.4 350 with color pickers for the printed parts,
+// Cosmetics page: a still 3D Voron (2.4, Trident or V0, every size) with color pickers for the printed parts,
 // extrusions, rails, motors and panels. Colors are kept in localStorage ('voronsim.cosmetics'),
 // so the simulator (same site) uses them too. A share link keeps the colors in the URL hash.
 import * as THREE from '../vendor/three.bundle.min.js';
@@ -27,7 +27,7 @@ const viewer = new Viewer($('view'));
 viewer.grid && (viewer.grid.visible = false);
 setCosmetics(colors);
 // park the toolhead in the middle, gantry up a little: nothing moves on this page
-const park = () => viewer.setToolhead(175, 175, 60);
+const park = () => { const n = viewer.size[0]; viewer.setToolhead(n / 2, n / 2, 60); };
 park();
 setTimeout(park, 1500); setTimeout(park, 4000); // after the CAD meshes load
 // camera for a still model: front view, far enough to see all of it
@@ -42,8 +42,9 @@ function fitStill() {
 }
 const front = () => {
   if (still) { fitStill(); return; }
-  viewer.camera.position.set(175, -1250, 420);
-  viewer.controls.target.set(175, 200, 170);
+  const n = viewer.size[0], k = n / 350; // same view for every Voron 2.4 size
+  viewer.camera.position.set(n / 2, -1250 * k, 420 * k);
+  viewer.controls.target.set(n / 2, 200 * k, 170 * k);
   viewer.controls.update(); viewer.render();
 };
 front();
@@ -95,7 +96,8 @@ $('c-split').addEventListener('change', () => {
   showSplit(); apply();
 });
 // on the still printers (Trident, V0) the toolhead is one model: split works on the Voron 2.4 only
-const splitAvail = (id) => { $('c-split-row').hidden = id !== 'v24'; $('c-sb-parts').hidden = id !== 'v24' || !colors.thSplit; };
+const isV24 = (id) => !!(COSMETIC_PRINTERS[id] && COSMETIC_PRINTERS[id].size);
+const splitAvail = (id) => { $('c-split-row').hidden = !isV24(id); $('c-sb-parts').hidden = !isV24(id) || !colors.thSplit; };
 showSplit();
 function setAll(c) {
   const split = colors.thSplit;
@@ -139,16 +141,26 @@ const panelsStill = () => { if (still) { for (const m of still.userData.glass) m
 for (const [id, p] of Object.entries(COSMETIC_PRINTERS)) { const o = document.createElement('option'); o.value = id; o.textContent = p.name; $('c-printer').append(o); }
 async function pickPrinter(id) {
   if (still) { viewer.scene.remove(still); still = null; }
-  viewer.model.root.visible = id === 'v24';
+  const p = COSMETIC_PRINTERS[id];
+  if (p.size) {
+    // Voron 2.4 at this size: build the model again when the size changes
+    const [n, , z] = p.size;
+    viewer.configure({ max: [n, n, z], endstop: [n, n, -0.5], safeZHome: [n - 117, n] });
+    viewer.grid && (viewer.grid.visible = false);
+    setCosmetics(colors);
+    park(); setTimeout(park, 1500); setTimeout(park, 4000);
+    setTimeout(() => panels(), 1500); setTimeout(() => panels(), 4000);
+  }
+  viewer.model.root.visible = !!p.size;
   splitAvail(id);
-  if (id !== 'v24') {
+  if (!p.size) {
     $('c-printer').disabled = true;
     try { still = await loadStillPrinter(id); if (still) viewer.scene.add(still); } catch (e) { toast('Could not load the model: ' + e.message); }
     fitStill();
     $('c-printer').disabled = false;
     panelsStill();
   }
-  if (id === 'v24') front();
+  if (p.size) front();
   viewer.render();
   try { localStorage.setItem('voronsim.cosmetics.printer', id); } catch { /* ignore */ }
 }

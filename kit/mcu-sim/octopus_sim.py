@@ -3,7 +3,7 @@
 #
 # Real Klipper (klippy) talks to this program over a pseudo serial port,
 # with the real Klipper MCU protocol and the real data dictionary of the
-# Octopus firmware. Behind the "MCU" is a simple physical Voron 2.4 350:
+# Octopus firmware. Behind the "MCU" is a simple physical Voron 2.4 350 (or 250 / 300, from printer.cfg):
 # motors, CoreXY gantry with 4 Z motors (tilted at power on), X/Y/Z endstop
 # switches, an inductive probe, heaters and thermistors, fans and TMC2209
 # drivers on UART. The stock Voron printer.cfg runs without changes.
@@ -47,6 +47,21 @@ Y_LIMITS = (-2.0, 352.5)
 X_SWITCH = 350.0
 Y_SWITCH = 350.0
 Z_TOP = 335.0
+BED = [350.0]                   # bed size (mm): 250, 300 or 350 (set_size)
+
+
+def set_size(size):
+    # Build the simulated Voron 2.4 at a stock size (250, 300 or 350). Values like the
+    # official Voron config: gantry corners, Z switch on the rear extrusion at (size - 117, size).
+    global Z_SWITCH_XY, X_LIMITS, Y_LIMITS, X_SWITCH, Y_SWITCH, Z_TOP
+    s = float(size)
+    BED[0] = s
+    GANTRY[:] = [(-60., -10.), (-60., s + 70.), (s + 60., -10.), (s + 60., s + 70.)]
+    Z_SWITCH_XY = (s - 117., s)
+    X_LIMITS = (-2.0, s + 2.5)
+    Y_LIMITS = (-2.0, s + 2.5)
+    X_SWITCH = Y_SWITCH = s
+    Z_TOP = s - 15.
 
 HEATERS = {   # heater pin: thermistor pin, watts, heat capacity J/K, loss W/K
     'PA2': dict(name='extruder', sensor='PF4', watts=40., cap=11., loss=0.12, fan_loss=0.05),
@@ -179,6 +194,13 @@ def load_wiring(path, log=print):
     if not motors or not heaters:
         log('wiring: printer.cfg is missing steppers or heaters, stock Octopus wiring')
         return False
+    try:
+        size = float(secs.get('stepper_x', {}).get('position_endstop', '350'))
+    except ValueError:
+        size = 350.
+    if size in (250., 300., 350.):
+        set_size(size)
+        log('printer size from printer.cfg: Voron 2.4 %d' % size)
     MOTORS.clear(); MOTORS.update(motors)
     ENDSTOPS.clear(); ENDSTOPS.update(ends)
     HEATERS.clear(); HEATERS.update(heaters)
@@ -344,7 +366,7 @@ class Machine:
     @staticmethod
     def bed_z(x, y):
         # a slightly warped bed (about 0.04 mm)
-        return 0.02 * math.sin(x / 350. * math.pi) * math.sin(y / 350. * math.pi) - 0.01
+        return 0.02 * math.sin(x / BED[0] * math.pi) * math.sin(y / BED[0] * math.pi) - 0.01
 
     def nozzle_height(self):
         return self.gantry_z(self.x, self.y) - self.bed_z(self.x, self.y)
@@ -369,7 +391,7 @@ class Machine:
                 hit = self.gantry_z(self.x, self.y) <= Z_SWITCH_TRIGGER
         elif name == 'probe':
             px, py = self.x + PROBE_OFFSET[0], self.y + PROBE_OFFSET[1]
-            if 0 <= px <= 350 and 0 <= py <= 350:
+            if 0 <= px <= BED[0] and 0 <= py <= BED[0]:
                 hit = self.gantry_z(self.x, self.y) - self.bed_z(px, py) <= PROBE_TRIGGER
         return pressed if hit else 1 - pressed
 

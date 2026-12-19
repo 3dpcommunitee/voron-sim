@@ -118,7 +118,7 @@ function peiTexture() {
 
 // Dark letters on the front skirt name plate (the letters in the CAD are very flat and do not
 // show in the 3D view). A transparent picture just in front of the plate.
-function nameplate() {
+function nameplate(x = 173) {
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas'); c.width = 1024; c.height = 200;
   const g = c.getContext('2d');
@@ -138,7 +138,7 @@ function nameplate() {
   geo.rotateX(Math.PI / 2); // face to the front (-Y)
   const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.7, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -2 }));
-  m.position.set(173, -28.6, -94.5);
+  m.position.set(x, -28.6, -94.5);
   return m;
 }
 
@@ -208,14 +208,17 @@ export class PrinterModel {
     this.loadFrameCad();
   }
 
-  // Frame, gantry and X beam from the Voron 2.4 CAD (stretched from 250 to 350 size,
-  // see models/README.md). Only for the 350 size; other sizes keep the basic shapes.
+  // Frame, gantry and X beam from the Voron 2.4 CAD (250 size, stretched to 300 and 350,
+  // see models/README.md). Stock sizes 250, 300 and 350 only; other sizes keep the basic shapes.
+  // d = how much smaller than a 350 the printer is: parts on the right / rear side move by -d.
   async loadFrameCad() {
     const [X, Y] = this.size;
-    if (X !== 350 || Y !== 350) return;
+    if (X !== Y || ![250, 300, 350].includes(X)) return;
+    const d = this.d = 350 - X;
+    const pre = X === 350 ? 'printer_' : 'printer' + X + '_';
     try {
-      const [st, ga, xb] = await Promise.all(['printer_static', 'printer_gantry', 'printer_xbeam']
-        .map((n) => loadVsm(MODEL_URL + n + '.vsm.gz')));
+      const [st, ga, xb] = await Promise.all(['static', 'gantry', 'xbeam']
+        .map((n) => loadVsm(MODEL_URL + pre + n + '.vsm.gz')));
       const mats = { frame: M.frame, steel: M.rail, alu: M.alu, motor: M.motor, belt: M.belt, ptfe: M.ptfe,
         fan: M.fan, red: M.red, accent: M.red, logo: M.red, logodark: M.logoDark, black: M.black, primary: M.black, hw: M.hw, pcb: M.pcb, panel: M.panel, glass: M.glass };
       const group = (set) => {
@@ -231,10 +234,10 @@ export class PrinterModel {
       };
       for (const m of this.basicFrame) m.visible = false;
       // endstop lights moved onto the CAD endstop pods (right XY joint / B drive)
-      this.xEndstopBox.position.set(398, -12, -30);
-      this.yEndstopBox.position.set(398, 418, -8);
+      this.xEndstopBox.position.set(398 - d, -12, -30);
+      this.yEndstopBox.position.set(398 - d, 418 - d, -8);
       this.cadStatic = group(st); this.root.add(this.cadStatic);
-      const plate = nameplate();
+      const plate = nameplate(173 - d / 2);
       if (plate) this.cadStatic.add(plate);
       delete ga.belt; // the CAD belts are fixed in one place: use moving belts (makeBelts)
       this.gantry.add(group(ga));
@@ -243,7 +246,7 @@ export class PrinterModel {
       this.xBeam.add(group(xb));
       if (this.panelsOn !== undefined) this.setPanels(this.panelsOn, this.opaqueOn);
       // Z belts at the CAD positions: a loop (2 strands) from the pulley at the bottom to the gantry
-      for (const [i, [x, y]] of [[-63, 3.5], [-63, 426], [413, 426], [413, 3.5]].entries()) {
+      for (const [i, [x, y]] of [[-63, 3.5], [-63, 426 - d], [413 - d, 426 - d], [413 - d, 3.5]].entries()) {
         const b = this.zBelts[i];
         b.mesh.position.x = x; b.mesh.position.y = y; b.bottom = -85; b.topOffset = -21;
         b.mesh.geometry = new THREE.BoxGeometry(34, 9, 1);
@@ -293,8 +296,9 @@ export class PrinterModel {
       };
     };
     // values from the Voron 2.4 CAD (see tools/build_frame350.py), stretched to the 350 size
-    this.chainX = mk(this.xBeam, { axis: 'x', c: 0, zLow: 17.1, zHigh: 63.1, fixed: 353, S: 411 });
-    this.chainY = mk(this.gantry, { axis: 'y', c: 420, zLow: 17.6, zHigh: 64.6, fixed: 386, S: 420 });
+    const d = this.d || 0; // smaller printer: the fixed ends move in and the chains are shorter
+    this.chainX = mk(this.xBeam, { axis: 'x', c: 0, zLow: 17.1, zHigh: 63.1, fixed: 353 - d, S: 411 - d });
+    this.chainY = mk(this.gantry, { axis: 'y', c: 420 - d, zLow: 17.6, zHigh: 64.6, fixed: 386 - d, S: 420 - d });
   }
 
   makeBelts() {
@@ -310,22 +314,23 @@ export class PrinterModel {
       parent.add(m);
       return set;
     };
-    const F = -10, R = 461, RR = 468;           // front idler, rear idler, rear cross run (printer y)
+    const d = this.d || 0;                      // 350 values; right / rear side moves by -d
+    const F = -10, R = 461 - d, RR = 468 - d;   // front idler, rear idler, rear cross run (printer y)
     const zA = 5, zB = -5;                      // A belt above B belt (gantry local z)
     // fixed runs on the gantry
-    run(this.gantry, 408, F, 408, R, zA);       // A outer right
-    run(this.gantry, -51, RR, 364, RR, zA);     // A rear run to the A drive
+    run(this.gantry, 408 - d, F, 408 - d, R, zA); // A outer right
+    run(this.gantry, -51, RR, 364 - d, RR, zA);   // A rear run to the A drive
     run(this.gantry, -58, F, -58, R, zB);       // B outer left
-    run(this.gantry, -14, RR, 401, RR, zB);     // B rear run to the B drive
+    run(this.gantry, -14, RR, 401 - d, RR, zB);   // B rear run to the B drive
     // runs on the X beam (beam strand at X beam local y = -23)
-    run(this.xBeam, -51, -23, 388, -23, zA);
-    run(this.xBeam, -38, -23, 401, -23, zB);
+    run(this.xBeam, -51, -23, 388 - d, -23, zA);
+    run(this.xBeam, -38, -23, 401 - d, -23, zB);
     // runs that change with Y: from the XY joints to the front / rear idlers
     this.beltRuns = [
-      { set: run(this.gantry, 394, F, 394, 100, zA), x: 394, to: 'front' },  // A inner right
+      { set: run(this.gantry, 394 - d, F, 394 - d, 100, zA), x: 394 - d, to: 'front' },  // A inner right
       { set: run(this.gantry, -58, 100, -58, R, zA), x: -58, to: 'rear' },   // A left, joint to rear
       { set: run(this.gantry, -44, F, -44, 100, zB), x: -44, to: 'front' },  // B inner left
-      { set: run(this.gantry, 408, 100, 408, R, zB), x: 408, to: 'rear' },   // B right, joint to rear
+      { set: run(this.gantry, 408 - d, 100, 408 - d, R, zB), x: 408 - d, to: 'rear' },   // B right, joint to rear
     ];
     this.beltF = F; this.beltR = R;
   }
@@ -502,7 +507,7 @@ export class PrinterModel {
 
   placeFixed() {
     const [X, Y] = this.size;
-    this.setZEndstopXY(233, Y);
+    this.setZEndstopXY(X - 117, Y);
     this.bucket.position.set(45, Y + 6, 0);
     this.brush.position.set(100, Y, 0);
     this.setZEndstopTop(-0.5);
@@ -548,10 +553,16 @@ export class PrinterModel {
 }
 
 // Other Voron printers for the Cosmetics page (still models, same color groups).
+// v24*: the moving simulator model at that size (size: [X, Y, Z max]). The others are still models.
+// Old ids 'v24' (350) and 'trident' (250) stay, so saved choices and share links still work.
 export const COSMETIC_PRINTERS = {
-  v24: { name: 'Voron 2.4 (350)' },
-  trident: { name: 'Voron Trident (250)', file: 'trident250.vsm.gz' },
-  v0: { name: 'Voron 0.2', file: 'v0.vsm.gz' },
+  v24_250: { name: 'Voron 2.4 250', size: [250, 250, 210] },
+  v24_300: { name: 'Voron 2.4 300', size: [300, 300, 260] },
+  v24: { name: 'Voron 2.4 350', size: [350, 350, 310] },
+  trident: { name: 'Voron Trident 250', file: 'trident250.vsm.gz' },
+  trident300: { name: 'Voron Trident 300', file: 'trident300.vsm.gz' },
+  trident350: { name: 'Voron Trident 350', file: 'trident350.vsm.gz' },
+  v0: { name: 'Voron 0.2 (120)', file: 'v0.vsm.gz' },
 };
 export async function loadStillPrinter(id) {
   const p = COSMETIC_PRINTERS[id];
