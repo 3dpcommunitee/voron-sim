@@ -3,12 +3,20 @@
 import * as THREE from '../vendor/three.bundle.min.js';
 import { parseMesh, writeSTL, rotationMatrix, transformTris, centerTris } from './mesh-io.js';
 import { loadVsm } from './model-loader.js';
-import { DEFAULTS, MATERIALS, FIELDS } from './slicer/settings.js';
+import { buildSidebar } from './orca/sidebar.js';
+import { toEngine, configBlock } from './orca/orca-ui.js';
+import { shared } from './orca/state.js';
 import { fmtTime } from './slicer/slicer.js';
 
 const $ = (id) => document.getElementById(id);
 const DB_NAME = 'voronsim-plate';
 
+// models show in the filament color, like OrcaSlicer
+export function setModelColor(hex) {
+  const c = new THREE.Color(hex);
+  MAT.normal.color.copy(c);
+  MAT.selected.color.copy(c).offsetHSL(0, 0, 0.12);
+}
 const MAT = {
   normal: new THREE.MeshStandardMaterial({ color: 0x3fa96b, roughness: 0.55, metalness: 0.05 }),
   selected: new THREE.MeshStandardMaterial({ color: 0x5fe08f, roughness: 0.5, metalness: 0.05, emissive: 0x0b3b1c }),
@@ -410,9 +418,20 @@ export class Plate {
 
 // ---------------------------------------------------------------- page UI
 export function initPrepare({ size, log, onSliced, openFiles }) {
-  const plate = new Plate($('plate-view'), size);
+  let cfgSize = size.slice(); // the size printer.cfg gives (the simulated printer)
+  const side = buildSidebar($('orca-side'), {
+    bedSize: () => cfgSize, objectsBox: $('prep-objects-box'),
+    onBed: (s) => { plate.setBedSize(s); plate.changed(false); },
+  });
+  const conf = side.conf;
+  shared.conf = conf;
+  setModelColor(conf.color);
+  const plate = new Plate($('plate-view'), conf.bedSize());
+  plate.scene.background.setHex(0x2b2b2f);
+  conf.onChange((w) => { if (w.color) { setModelColor(conf.color); plate.render(); } });
   let slicing = false;
   let lastResult = null;
+  let tool = null;
   const list = $('prep-objects');
   const num = (v, d = 1) => (Math.round(v * 10 ** d) / 10 ** d);
 
@@ -428,17 +447,25 @@ export function initPrepare({ size, log, onSliced, openFiles }) {
       const info = document.createElement('span');
       info.className = 'muted';
       info.textContent = `${num(s[0])} × ${num(s[1])} × ${num(s[2])} mm` + (o.outside ? ' · outside the bed' : '');
-      li.append(name, info);
+      const fil = document.createElement('span');
+      fil.className = 'obj-fil';
+      fil.textContent = '1';
+      fil.title = 'Filament 1';
+      li.append(name, info, fil);
       li.addEventListener('click', () => plate.select(o));
       list.appendChild(li);
     }
     $('prep-empty').hidden = plate.objects.length > 0;
   }
 
+  // Orca's gizmo panel: Move / Rotate / Scale for the selected object
   function renderForm() {
     const o = plate.selected;
-    $('prep-obj-card').hidden = !o;
-    if (!o) return;
+    for (const b of document.querySelectorAll('#prep-toolbar [data-tool]')) b.classList.toggle('on', b.dataset.tool === tool && !!o);
+    $('prep-obj-card').hidden = !o || !tool;
+    if (!o || !tool) return;
+    $('tf-tool').textContent = tool[0].toUpperCase() + tool.slice(1);
+    for (const r of document.querySelectorAll('#prep-obj-card [data-for]')) r.hidden = r.dataset.for !== tool;
     $('tf-name').textContent = o.name;
     const set = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v; };
     set('tf-x', num(o.x + (o.min[0] + o.max[0]) / 2));
@@ -449,22 +476,29 @@ export function initPrepare({ size, log, onSliced, openFiles }) {
     set('tf-sx', num(s[0])); set('tf-sy', num(s[1])); set('tf-sz', num(s[2]));
     $('tf-size').textContent = '';
   }
+  function setTool(t) {
+    tool = tool === t ? null : t;
+    if (tool && !plate.selected && plate.objects.length === 1) plate.select(plate.objects[0]);
+    renderForm();
+  }
+  for (const b of document.querySelectorAll('#prep-toolbar [data-tool]')) b.addEventListener('click', () => setTool(b.dataset.tool));
 
   function renderStatus() {
     let tris = 0, out = 0;
     for (const o of plate.objects) { tris += o.src.length / 9; if (o.outside) out++; }
     const st = $('prep-status');
     st.textContent = plate.objects.length
-      ? `${plate.objects.length} object(s), ${tris.toLocaleString()} triangles.` + (out ? ` ${out} object(s) outside the build volume (orange). Move or scale them.` : ' All objects are inside the build volume.')
-      : 'No objects on the plate.';
+      ? `${plate.objects.length} object(s), ${tris.toLocaleString()} triangles.` + (out ? ` ${out} object(s) outside the build volume (orange). Move or scale them.` : '')
+      : '';
     st.classList.toggle('warn', out > 0);
     $('prep-bedsize').textContent = `${plate.size[0]} × ${plate.size[1]} × ${plate.size[2]} mm`;
-    for (const id of ['prep-arrange', 'prep-dl', 'prep-clear']) $(id).disabled = !plate.objects.length;
+    for (const id of ['prep-arrange', 'prep-dl', 'prep-clear', 'prep-orient']) $(id).disabled = !plate.objects.length;
+    $('tf-flat').disabled = !plate.selected;
     $('prep-slice').disabled = !plate.objects.length || out > 0 || slicing;
     $('prep-slice').title = out ? 'Some objects are outside the build volume' : '';
   }
 
-  plate.onChange(() => { renderList(); renderForm(); renderStatus(); });
+  plate.onChange(() => { if (!plate.selected) tool = tool && plate.objects.length ? tool : null; renderList(); renderForm(); renderStatus(); });
 
   // centre-based move: the inputs show the centre of the object
   const val = (id) => parseFloat($(id).value);
@@ -491,16 +525,27 @@ export function initPrepare({ size, log, onSliced, openFiles }) {
   })));
   $('tf-center').addEventListener('click', apply(o => plate.center(o)));
   $('tf-flat').addEventListener('click', apply(o => plate.layFlat(o)));
+  $('prep-orient').addEventListener('click', () => { for (const o of plate.selected ? [plate.selected] : plate.objects.slice()) plate.layFlat(o); });
   $('tf-dup').addEventListener('click', apply(o => plate.duplicate(o)));
   $('tf-del').addEventListener('click', apply(o => plate.remove(o)));
   $('prep-arrange').addEventListener('click', () => plate.arrange());
   $('prep-clear').addEventListener('click', () => plate.clear());
   $('prep-dl').addEventListener('click', () => plate.downloadSTL());
+  // OrcaSlicer keys: Delete, M move, R rotate, S scale, F lay on face, A arrange, Esc
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Delete' || !plate.selected) return;
     if (!$('page-prepare').classList.contains('active')) return;
     if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || '')) return;
-    plate.remove(plate.selected);
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if ((e.key === 'Delete' || e.key === 'Backspace') && plate.selected) plate.remove(plate.selected);
+    else if (k === 'm') setTool('move');
+    else if (k === 'r') setTool('rotate');
+    else if (k === 's') setTool('scale');
+    else if (k === 'f' && plate.selected) plate.layFlat(plate.selected);
+    else if (k === 'a' && plate.objects.length) plate.arrange();
+    else if (e.key === 'Escape') { tool = null; plate.select(null); }
+    else return;
+    e.preventDefault();
   });
 
   async function addFiles(files) {
@@ -547,65 +592,6 @@ export function initPrepare({ size, log, onSliced, openFiles }) {
     sel.value = '';
   });
 
-  // ---------------------------------------------------------------- Process settings
-  const SKEY = 'voronsim.slicer';
-  let settings = { ...DEFAULTS };
-  try { Object.assign(settings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch { /* ignore */ }
-  const saveSettings = () => { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch { /* ignore */ } };
-  function buildProcess() {
-    const box = $('prep-process');
-    box.textContent = '';
-    let group = null, grid = null;
-    for (const f of FIELDS) {
-      if (f.group !== group) {
-        group = f.group;
-        const h = document.createElement('div');
-        h.className = 'proc-group';
-        h.textContent = group;
-        grid = document.createElement('div');
-        grid.className = 'proc-grid';
-        box.append(h, grid);
-      }
-      const lab = document.createElement('label');
-      lab.textContent = f.label;
-      if (f.help) lab.title = f.help;
-      let input;
-      if (f.type === 'select') {
-        input = document.createElement('select');
-        for (const o of f.options) { const op = document.createElement('option'); op.value = op.textContent = o; input.appendChild(op); }
-      } else {
-        input = document.createElement('input');
-        input.type = 'number';
-        Object.assign(input, { min: f.min, max: f.max, step: f.step });
-      }
-      input.id = 'proc-' + f.key;
-      input.value = settings[f.key];
-      input.addEventListener('change', () => {
-        let v = f.type === 'select' ? input.value : parseFloat(input.value);
-        if (f.type !== 'select') {
-          if (isNaN(v)) v = DEFAULTS[f.key];
-          v = Math.min(f.max, Math.max(f.min, v));
-          input.value = v;
-        }
-        settings[f.key] = v;
-        if (f.key === 'material') {
-          Object.assign(settings, MATERIALS[v]);
-          for (const k of Object.keys(MATERIALS[v])) { const el = $('proc-' + k); if (el) el.value = settings[k]; }
-        }
-        saveSettings();
-      });
-      const unit = document.createElement('span');
-      unit.className = 'unit';
-      unit.textContent = f.unit || '';
-      const wrap = document.createElement('span');
-      wrap.className = 'proc-input';
-      wrap.append(input, unit);
-      grid.append(lab, wrap);
-    }
-  }
-  buildProcess();
-  $('proc-reset').addEventListener('click', () => { settings = { ...DEFAULTS }; saveSettings(); buildProcess(); });
-
   // ---------------------------------------------------------------- slicing
   function runSlice(tris, opts) {
     return new Promise((resolve, reject) => {
@@ -645,12 +631,16 @@ export function initPrepare({ size, log, onSliced, openFiles }) {
     $('slice-msg').textContent = 'Starting…';
     $('slice-msg').classList.remove('warn');
     const names = plate.objects.map(o => o.name);
+    const full = conf.full();
+    const settings = toEngine(full);
     const opts = { ...settings, bedSize: plate.size, objectNames: names.join(', ') };
     try {
       const r = await runSlice(plate.worldTriangles(), opts);
       const base = (names.length === 1 ? names[0] : `plate_${names.length}_objects`).replace(/[^\w.-]+/g, '_');
+      // Orca's default file name: {input_filename_base}_{filament_type[0]}_{print_time}.gcode
       const name = `${base}_${settings.material}_${settings.layerHeight}mm.gcode`;
-      lastResult = { name, gcode: r.gcode, stats: r.stats };
+      const gcode = r.gcode + configBlock(full);
+      lastResult = { name, gcode, stats: r.stats };
       const st = r.stats;
       $('slice-msg').textContent = `Sliced in ${(st.sliceMs / 1000).toFixed(1)} s. Saved as "${name}" in G-code Files.`;
       const dl = $('slice-stats');
@@ -662,8 +652,8 @@ export function initPrepare({ size, log, onSliced, openFiles }) {
         dl.append(dt, dd);
       }
       $('slice-actions').hidden = false;
-      onSliced?.(name, r.gcode);
-      log?.(`Prepare: sliced ${names.join(', ')}: ${st.layers} layers, ${(st.filamentMm / 1000).toFixed(2)} m filament`);
+      onSliced?.(name, gcode);
+      log?.(`Prepare: sliced ${names.join(', ')} with ${conf.sel.process} / ${conf.sel.filament}: ${st.layers} layers, ${(st.filamentMm / 1000).toFixed(2)} m filament`);
     } catch (e) {
       $('slice-msg').textContent = 'Slicing failed: ' + e.message;
       $('slice-msg').classList.add('warn');
@@ -680,10 +670,32 @@ export function initPrepare({ size, log, onSliced, openFiles }) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   });
-  // the plate changed: the old slice result is out of date
+  // the plate or the settings changed: the old slice result is out of date
   plate.onChange((saved) => { if (saved && lastResult && !slicing) { lastResult = null; $('slice-box').hidden = true; } });
+  conf.onChange((w) => { if ((w.key || w.preset || w.bed) && lastResult && !slicing) { lastResult = null; $('slice-box').hidden = true; } });
 
   plate.restore().then(() => plate.changed(false));
   renderStatus();
-  return { plate, addFiles, show: () => plate.resize(), setBedSize: (s) => { plate.setBedSize(s); plate.changed(false); } };
+  const sideEl = $('orca-side');
+  return {
+    plate, addFiles, conf,
+    show: () => {
+      // the Orca sidebar is shared by Prepare and Preview
+      const ws = $('page-prepare').querySelector('.orca-ws');
+      if (sideEl.parentElement !== ws) ws.prepend(sideEl);
+      plate.resize();
+    },
+    // printer.cfg changed: the plate keeps the size of the printer preset (like Orca); the sidebar warns if they differ
+    // When the simulated printer changes size (Machine page: 250 / 300 / 350), pick the matching Orca printer preset.
+    setBedSize: (s) => {
+      const changed = Math.round(s[0]) !== Math.round(cfgSize[0]) || Math.round(s[1]) !== Math.round(cfgSize[1]);
+      cfgSize = s.slice();
+      if (changed) {
+        const nozzle = conf.get('printer', 'nozzle_diameter');
+        const name = `Voron 2.4 ${Math.round(s[0])} ${nozzle} nozzle`;
+        if (conf.exists('printer', name) && conf.sel.printer !== name) { conf.select('printer', name); return; }
+      }
+      side.refresh();
+    },
+  };
 }

@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-SSGKQ8S8KQt0AdPrb3SgwOvS3cCEhcEsgRkw8Edzg84='; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YXuYsBjCOPaSc+82SXvrQQt9WFKyz5Dt1PwmlASfB2Q='; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="description" content="Free browser simulator of a stock Voron 2.4 350 running Klipper. Edit printer.cfg, see errors, run G-code, and watch the printer move in 3D.">
 <meta name="theme-color" content="#121212">
 <title>Voron 2.4 350 Simulator</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/orca.css">
 </head>
 <body>
 <svg class="defs" aria-hidden="true">
@@ -296,115 +297,125 @@
       </div>
     </section>
 
-    <!-- ================= PREPARE (Orca-style slicer, plate) ================= -->
+    <!-- ================= PREPARE (OrcaSlicer layout: sidebar + plate with toolbar) ================= -->
     <section class="page" id="page-prepare">
-      <nav class="orca-tabs">
-        <a href="#prepare" class="on">Prepare</a>
-        <a href="#preview">Preview</a>
-        <a href="#dashboard">Device</a>
-      </nav>
-      <div class="prep-grid">
-        <div class="prep-side">
-          <div class="card">
-            <div class="card-head"><svg><use href="#i-cube"/></svg>Objects<span class="spacer"></span>
-              <label class="btn primary small filebtn">Add file<input type="file" id="prep-open" accept=".stl,.obj,.gz" multiple></label>
+      <div class="orca-ws">
+        <aside class="oside" id="orca-side"></aside>
+        <div class="ocanvas" id="prep-canvas">
+          <div class="otoolbar" id="prep-toolbar">
+            <label class="otb" title="Add models (STL, OBJ) — Ctrl+I"><img src="img/orca/toolbar_open.svg" alt=""><input type="file" id="prep-open" accept=".stl,.obj,.gz" multiple></label>
+            <button class="otb" disabled title="Add plate — not in the browser version yet (one plate)"><img src="img/orca/toolbar_add_plate.svg" alt=""></button>
+            <button class="otb" id="prep-orient" title="Auto orient — turns the selected object (or all) so its biggest flat face is on the bed"><img src="img/orca/toolbar_orient.svg" alt=""></button>
+            <button class="otb" id="prep-arrange" title="Arrange all objects — A"><img src="img/orca/toolbar_arrange.svg" alt=""></button>
+            <button class="otb" disabled title="Split to objects — not in the browser version yet"><img src="img/orca/split_objects.svg" alt=""></button>
+            <button class="otb" disabled title="Split to parts — not in the browser version yet"><img src="img/orca/split_parts.svg" alt=""></button>
+            <button class="otb" disabled title="Variable layer height — not in the browser version yet"><img src="img/orca/toolbar_variable_layer_height.svg" alt=""></button>
+            <span class="otb-sep"></span>
+            <button class="otb" data-tool="move" title="Move — M"><img src="img/orca/toolbar_move.svg" alt=""></button>
+            <button class="otb" data-tool="rotate" title="Rotate — R"><img src="img/orca/toolbar_rotate.svg" alt=""></button>
+            <button class="otb" data-tool="scale" title="Scale — S"><img src="img/orca/toolbar_scale.svg" alt=""></button>
+            <button class="otb" id="tf-flat" title="Lay on face — F (puts the biggest flat face of the selected object on the bed)"><img src="img/orca/toolbar_flatten.svg" alt=""></button>
+            <button class="otb" disabled title="Cut — not in the browser version yet"><img src="img/orca/toolbar_cut.svg" alt=""></button>
+            <button class="otb" disabled title="Mesh boolean — not in the browser version yet"><img src="img/orca/toolbar_meshboolean.svg" alt=""></button>
+            <button class="otb" disabled title="Support painting — not in the browser version yet"><img src="img/orca/toolbar_support.svg" alt=""></button>
+            <button class="otb" disabled title="Seam painting — not in the browser version yet"><img src="img/orca/toolbar_seam.svg" alt=""></button>
+            <button class="otb" disabled title="Fuzzy skin painting — not in the browser version yet"><img src="img/orca/toolbar_fuzzy_skin_paint.svg" alt=""></button>
+            <button class="otb" disabled title="Brim ears — not in the browser version yet"><img src="img/orca/toolbar_brimears.svg" alt=""></button>
+            <button class="otb" disabled title="Text shape — not in the browser version yet"><img src="img/orca/toolbar_text.svg" alt=""></button>
+            <button class="otb" disabled title="Measure — not in the browser version yet"><img src="img/orca/toolbar_measure.svg" alt=""></button>
+            <button class="otb" disabled title="Assembly view — not in the browser version yet"><img src="img/orca/toolbar_assembly.svg" alt=""></button>
+          </div>
+          <canvas id="plate-view"></canvas>
+          <div class="ogizmo" id="prep-obj-card" hidden>
+            <div class="ogz-head"><span id="tf-tool">Move</span> · <span id="tf-name">Object</span></div>
+            <div class="ogz-rows" data-for="move">
+              <span class="ogz-l">Position</span><label>X<input type="number" step="1" id="tf-x"></label><label>Y<input type="number" step="1" id="tf-y"></label><span class="unit">mm</span>
             </div>
-            <div class="card-body">
-              <select id="prep-sample" class="wide"><option value="">Add a sample model…</option></select>
-              <ul class="obj-list" id="prep-objects"></ul>
-              <p class="muted" id="prep-empty">The plate is empty. Add an STL or OBJ file, drag one onto the page, or pick a sample model.</p>
+            <div class="ogz-rows" data-for="rotate">
+              <span class="ogz-l">Rotation</span><label>X<input type="number" step="15" id="tf-rx"></label><label>Y<input type="number" step="15" id="tf-ry"></label><label>Z<input type="number" step="15" id="tf-rz"></label><span class="unit">°</span>
+            </div>
+            <div class="ogz-rows" data-for="scale">
+              <span class="ogz-l">Scale</span><label>%<input type="number" step="5" min="1" id="tf-scale"></label><span class="unit" id="tf-size"></span>
+            </div>
+            <div class="ogz-rows" data-for="scale">
+              <span class="ogz-l">Size</span><label>X<input type="number" step="1" min="0.1" id="tf-sx"></label><label>Y<input type="number" step="1" min="0.1" id="tf-sy"></label><label>Z<input type="number" step="1" min="0.1" id="tf-sz"></label><span class="unit">mm</span>
+            </div>
+            <div class="ogz-btns">
+              <button class="obtn" id="tf-center">Center</button>
+              <button class="obtn" id="tf-dup" title="Ctrl+C / Ctrl+V in Orca">Copy</button>
+              <button class="obtn danger" id="tf-del" title="Delete">Delete</button>
             </div>
           </div>
-          <div class="card gap-top" id="prep-obj-card" hidden>
-            <div class="card-head"><svg><use href="#i-tune"/></svg><span id="tf-name">Object</span></div>
-            <div class="card-body tf">
-              <div class="tf-row"><span class="tf-label">Move</span>
-                <label>X<input type="number" step="1" id="tf-x"></label><label>Y<input type="number" step="1" id="tf-y"></label><span class="unit">mm</span></div>
-              <div class="tf-row"><span class="tf-label">Rotate</span>
-                <label>X<input type="number" step="15" id="tf-rx"></label><label>Y<input type="number" step="15" id="tf-ry"></label><label>Z<input type="number" step="15" id="tf-rz"></label><span class="unit">°</span></div>
-              <div class="tf-row"><span class="tf-label">Scale</span>
-                <label>%<input type="number" step="5" min="1" id="tf-scale"></label><span class="unit" id="tf-size"></span></div>
-              <div class="tf-row"><span class="tf-label">Size</span>
-                <label>X<input type="number" step="1" min="0.1" id="tf-sx"></label><label>Y<input type="number" step="1" min="0.1" id="tf-sy"></label><label>Z<input type="number" step="1" min="0.1" id="tf-sz"></label><span class="unit">mm</span></div>
-              <div class="tf-buttons">
-                <button class="btn small" id="tf-flat" title="Turn the object so its biggest flat face is on the bed">Lay flat</button>
-                <button class="btn small" id="tf-center">Center</button>
-                <button class="btn small" id="tf-dup">Copy</button>
-                <button class="btn small danger" id="tf-del">Remove</button>
-              </div>
-              <p class="muted">Drag the object on the plate with the mouse or a finger. The object always sits on the bed (lowest point at Z = 0).</p>
-            </div>
+          <div class="oplate-tag"><span>Plate 1</span> <span class="muted" id="prep-bedsize"></span>
+            <button class="obtn" id="prep-dl" title="Save the plate as one STL file">Export STL</button>
+            <button class="obtn" id="prep-clear" title="Remove all objects">Clear plate</button>
           </div>
-          <div class="card gap-top">
-            <div class="card-head"><svg><use href="#i-tune"/></svg>Process<span class="spacer"></span><button class="btn small ghost" id="proc-reset">Defaults</button></div>
-            <div class="card-body" id="prep-process"></div>
-          </div>
-        </div>
-        <div class="card prep-view">
-          <div class="card-head"><svg><use href="#i-cube"/></svg>Plate<span class="muted" id="prep-bedsize"></span><span class="spacer"></span>
-            <button class="btn small" id="prep-arrange">Arrange</button>
-            <button class="btn small" id="prep-dl">Download STL</button>
-            <button class="btn small" id="prep-clear">Clear plate</button>
-            <button class="btn small primary" id="prep-slice" disabled>Slice plate</button>
-          </div>
-          <div class="canvas plate-canvas"><canvas id="plate-view"></canvas></div>
           <div class="prep-status" id="prep-status"></div>
-          <div class="slice-box" id="slice-box" hidden>
+          <div class="oslice" id="slice-box" hidden>
             <div class="pbar slim"><div id="slice-bar"></div></div>
             <div id="slice-msg" class="muted"></div>
             <dl class="stats" id="slice-stats"></dl>
             <div class="tf-buttons" id="slice-actions" hidden>
-              <button class="btn small primary" id="slice-files">Open in G-code Files</button>
-              <button class="btn small" id="slice-dl">Download G-code</button>
+              <button class="obtn" id="slice-files">Open in G-code Files</button>
+              <button class="obtn" id="slice-dl">Export G-code</button>
             </div>
           </div>
+          <button class="obtn primary oslice-btn" id="prep-slice" disabled>Slice plate</button>
         </div>
+      </div>
+      <div id="prep-objects-box" class="os-objlist">
+        <select id="prep-sample" class="wide"><option value="">Add a sample model…</option></select>
+        <ul class="obj-list" id="prep-objects"></ul>
+        <p class="muted" id="prep-empty">The plate is empty. Click the Add button (top left of the plate), drag a file onto the page, or pick a sample model.</p>
       </div>
     </section>
 
-    <!-- ================= PREVIEW (sliced result) ================= -->
+    <!-- ================= PREVIEW (OrcaSlicer layout: sidebar + G-code view, legend, layer and move sliders) ================= -->
     <section class="page" id="page-preview">
-      <nav class="orca-tabs">
-        <a href="#prepare">Prepare</a>
-        <a href="#preview" class="on">Preview</a>
-        <a href="#dashboard">Device</a>
-      </nav>
-      <div class="prep-grid">
-        <div class="prep-side">
-          <div class="card">
-            <div class="card-head"><svg><use href="#i-info"/></svg><span id="pv-name">Nothing sliced yet</span></div>
-            <div class="card-body">
-              <p class="muted" id="pv-empty">Go to Prepare, add a model and push "Slice plate". The result shows here.</p>
-              <div class="pbar slim" id="pv-pbar" hidden><div id="pv-bar"></div></div>
+      <div class="orca-ws">
+        <div class="oside-slot" id="pv-side-slot"></div>
+        <div class="ocanvas" id="pv-canvas">
+          <div class="pv-view" id="preview-view"></div>
+          <div class="olegend" id="pv-legend-box">
+            <div class="olg-head">
+              <button class="oib olg-fold" id="pv-legend-fold" type="button" title="Hide / show the legend">&#9662;</button>
+              <select id="pv-color" aria-label="View type">
+                <option value="type">Line Type</option><option value="height">Layer height</option><option value="width">Line width</option>
+                <option value="speed">Speed</option><option value="fan">Fan speed</option><option value="temp">Temperature</option>
+                <option value="flow">Volumetric flow rate</option><option value="ltime">Layer time (linear)</option><option value="filament">Filament</option>
+              </select>
+            </div>
+            <table class="legend" id="pv-legend"></table>
+            <div class="olg-opts">
+              <label><input type="checkbox" id="pv-travel"> Travel</label>
+            </div>
+            <div class="olg-est">
+              <div class="olg-title" id="pv-name">Nothing sliced yet</div>
               <dl class="stats" id="pv-stats"></dl>
+              <div class="pbar slim" id="pv-pbar" hidden><div id="pv-bar"></div></div>
               <div class="gc-error" id="pv-error" hidden></div>
               <div class="tf-buttons">
-                <button class="btn primary" id="pv-print" disabled><svg><use href="#i-play"/></svg>Print</button>
-                <button class="btn small" id="pv-export" disabled>Export G-code</button>
-                <button class="btn small" id="pv-real" disabled title="Run this G-code in the real Klipper host software (in your browser)">Check with real Klipper</button>
+                <button class="obtn primary" id="pv-print" disabled>Print plate</button>
+                <button class="obtn" id="pv-export" disabled>Export G-code</button>
+                <button class="obtn" id="pv-real" disabled title="Run this G-code in the real Klipper host software (in your browser)">Check with real Klipper</button>
+                <button class="obtn" id="pv-focus">Zoom to print</button>
               </div>
               <div class="real-out" id="pv-real-out" hidden></div>
-              <p class="muted">"Print" sends the G-code to the Device tab (the simulated Voron) and starts it, like Orca sends a job to a printer.</p>
             </div>
           </div>
-          <div class="card gap-top">
-            <div class="card-head"><svg><use href="#i-tune"/></svg>Line types<span class="spacer"></span><span class="muted">time · share</span></div>
-            <div class="card-body"><table class="legend" id="pv-legend"></table></div>
+          <p class="pv-empty muted" id="pv-empty">Go to Prepare, add a model and push "Slice plate". The result shows here.</p>
+          <div class="ovs" id="pv-vs">
+            <div class="ovs-lab top" id="pv-layer-label">-</div>
+            <div class="ovs-track">
+              <input type="range" id="pv-layer" min="0" max="0" value="0" step="1" aria-label="Top layer">
+              <input type="range" id="pv-layer-lo" min="0" max="0" value="0" step="1" aria-label="Bottom layer">
+            </div>
+            <div class="ovs-lab bot" id="pv-layer-lo-label">-</div>
           </div>
-        </div>
-        <div class="card prep-view">
-          <div class="card-head"><svg><use href="#i-cube"/></svg>Preview<span class="spacer"></span>
-            <label class="mini"><input type="checkbox" id="pv-travel"> Travel</label>
-            <select id="pv-color" class="mini" aria-label="Line color">
-              <option value="type">Color: line type</option><option value="layer">Color: height</option><option value="speed">Color: speed</option>
-            </select>
-            <button class="btn small" id="pv-focus">Zoom to print</button>
-          </div>
-          <div class="canvas plate-canvas" id="preview-view"></div>
-          <div class="timeline">
-            <span class="muted">Layer</span>
-            <input type="range" id="pv-layer" min="0" max="0" value="0" step="1">
-            <span class="mono" id="pv-layer-label">-</span>
+          <div class="ogcode" id="pv-gcode" hidden></div>
+          <div class="ohs">
+            <input type="range" id="pv-move" min="0" max="0" value="0" step="1" aria-label="Moves of the top layer">
+            <span class="mono" id="pv-move-label"></span>
           </div>
         </div>
       </div>
@@ -556,7 +567,7 @@
 <datalist id="cmd-list"></datalist>
 <div class="dropzone" id="dropzone" hidden><div>Drop G-code to upload it to the printer, or STL / OBJ to put it on the plate</div></div>
 <script src="js/errors.js"></script>
-<script type="importmap" id="vmap">{"imports":{"./js/app.js":"./js/app.js?v=e848c5444b","./js/boards-data.js":"./js/boards-data.js?v=33775a4863","./js/boards.js":"./js/boards.js?v=d38d2454d2","./js/camera.js":"./js/camera.js?v=3f7a074ba9","./js/color-picker.js":"./js/color-picker.js?v=f9d5c2ea99","./js/commands.js":"./js/commands.js?v=3fd12f1a72","./js/config.js":"./js/config.js?v=b2f3bd9a26","./js/cosmetics.js":"./js/cosmetics.js?v=d855c75ab7","./js/default-config.js":"./js/default-config.js?v=9b66b2a928","./js/errors.js":"./js/errors.js?v=fa2f0feb80","./js/features.js":"./js/features.js?v=6d59026688","./js/klipper-real.js":"./js/klipper-real.js?v=d4ea603d2f","./js/klipper-worker.js":"./js/klipper-worker.js?v=25aaf2ba34","./js/mesh-io.js":"./js/mesh-io.js?v=6deeb065e3","./js/model-loader.js":"./js/model-loader.js?v=3c6bf25239","./js/moonraker/server.js":"./js/moonraker/server.js?v=3e3f6687db","./js/moonraker/shim.js":"./js/moonraker/shim.js?v=53bd237b73","./js/prepare.js":"./js/prepare.js?v=14e6ffbc08","./js/preview.js":"./js/preview.js?v=004cb7ab1d","./js/printer-model.js":"./js/printer-model.js?v=49f0329e8f","./js/printer.js":"./js/printer.js?v=048d9a14de","./js/real-ui.js":"./js/real-ui.js?v=32b7afd400","./js/sample-gcode.js":"./js/sample-gcode.js?v=548f033e74","./js/sizes.js":"./js/sizes.js?v=f3a93fbf6b","./js/slicer/settings.js":"./js/slicer/settings.js?v=22fc7ac7d3","./js/slicer/slicer.js":"./js/slicer/slicer.js?v=c01b661bd0","./js/slicer/worker.js":"./js/slicer/worker.js?v=948fb8eea5","./js/template.js":"./js/template.js?v=53e50784cd","./js/viewer.js":"./js/viewer.js?v=2d85388314","./vendor/three.bundle.min.js":"./vendor/three.bundle.min.js?v=808d9bba0d"}}</script>
+<script type="importmap" id="vmap">{"imports":{"./js/app.js":"./js/app.js?v=e848c5444b","./js/boards-data.js":"./js/boards-data.js?v=33775a4863","./js/boards.js":"./js/boards.js?v=d38d2454d2","./js/camera.js":"./js/camera.js?v=3f7a074ba9","./js/color-picker.js":"./js/color-picker.js?v=f9d5c2ea99","./js/commands.js":"./js/commands.js?v=3fd12f1a72","./js/config.js":"./js/config.js?v=b2f3bd9a26","./js/cosmetics.js":"./js/cosmetics.js?v=d855c75ab7","./js/default-config.js":"./js/default-config.js?v=9b66b2a928","./js/errors.js":"./js/errors.js?v=fa2f0feb80","./js/features.js":"./js/features.js?v=6d59026688","./js/klipper-real.js":"./js/klipper-real.js?v=d4ea603d2f","./js/klipper-worker.js":"./js/klipper-worker.js?v=25aaf2ba34","./js/mesh-io.js":"./js/mesh-io.js?v=6deeb065e3","./js/model-loader.js":"./js/model-loader.js?v=3c6bf25239","./js/moonraker/server.js":"./js/moonraker/server.js?v=3e3f6687db","./js/moonraker/shim.js":"./js/moonraker/shim.js?v=53bd237b73","./js/orca/orca-data.js":"./js/orca/orca-data.js?v=0af538985c","./js/orca/orca-ui.js":"./js/orca/orca-ui.js?v=d906c43b74","./js/orca/sidebar.js":"./js/orca/sidebar.js?v=0fa00e6c51","./js/orca/state.js":"./js/orca/state.js?v=94c42a1b80","./js/prepare.js":"./js/prepare.js?v=48820fbcb2","./js/preview.js":"./js/preview.js?v=136a5ca077","./js/printer-model.js":"./js/printer-model.js?v=49f0329e8f","./js/printer.js":"./js/printer.js?v=048d9a14de","./js/real-ui.js":"./js/real-ui.js?v=32b7afd400","./js/sample-gcode.js":"./js/sample-gcode.js?v=548f033e74","./js/sizes.js":"./js/sizes.js?v=f3a93fbf6b","./js/slicer/settings.js":"./js/slicer/settings.js?v=22fc7ac7d3","./js/slicer/slicer.js":"./js/slicer/slicer.js?v=b02c0a010a","./js/slicer/worker.js":"./js/slicer/worker.js?v=948fb8eea5","./js/template.js":"./js/template.js?v=53e50784cd","./js/viewer.js":"./js/viewer.js?v=099044aae4","./vendor/three.bundle.min.js":"./vendor/three.bundle.min.js?v=808d9bba0d"}}</script>
 <script type="module" src="js/app.js?v=e848c5444b"></script>
 </body>
 </html>

@@ -9,6 +9,7 @@ import { makeTestCube, LESSONS } from '../js/sample-gcode.js';
 import { compileTemplate, renderTemplate } from '../js/template.js';
 import { slice, _internal as SL } from '../js/slicer/slicer.js';
 import { featureOfName, lineFeatures } from '../js/features.js';
+import { OrcaConfig, toEngine, configBlock, TABS, OPTS } from '../js/orca/orca-ui.js';
 import { parseSTL, parseOBJ, writeSTL, rotationMatrix, transformTris, centerTris } from '../js/mesh-io.js';
 
 let pass = 0, fail = 0;
@@ -163,6 +164,30 @@ test('slicer: G-code from the slicer runs in the virtual printer without errors'
 });
 test('slicer: object outside the bed is refused', () => {
   assert.throws(() => slice(boxTris(340, 10, 360, 30, 5), {}), /outside the build volume/);
+});
+
+test('OrcaSlicer settings: pages, Voron presets, and a slice with them runs in the virtual printer', () => {
+  assert.deepEqual(TABS.process.map(p => p.title), ['Quality', 'Strength', 'Speed', 'Support', 'Multimaterial', 'Others']);
+  assert.ok(Object.keys(OPTS).length > 500);
+  const conf = new OrcaConfig([350, 350, 310]);
+  assert.equal(conf.sel.printer, 'Voron 2.4 350 0.4 nozzle');
+  assert.equal(conf.sel.process, '0.20mm Standard @Voron');
+  conf.set('process', 'sparse_infill_density', '25%');
+  assert.ok(conf.modified('process', 'sparse_infill_density'));
+  const full = conf.full();
+  const s = toEngine(full);
+  assert.equal(s.layerHeight, 0.2);
+  assert.equal(s.infillDensity, 25);
+  assert.deepEqual(s.bedSize.slice(0, 2), [350, 350]);
+  assert.ok(/PRINT_START EXTRUDER=\d+ BED=\d+/.test(s.startGcode), s.startGcode);
+  const r = slice(boxTris(160, 160, 190, 180, 4), s);
+  const g = r.gcode + configBlock(full);
+  assert.ok(g.includes('; sparse_infill_density = 25%') && g.includes('; printer_settings_id = Voron 2.4 350 0.4 nozzle'));
+  const p = newPrinter();
+  for (const line of g.split('\n')) p.runLine(line);
+  assert.ok(p.time > 30);
+  conf.select('printer', 'Voron Trident 250 0.4 nozzle');
+  assert.deepEqual(conf.bedSize().slice(0, 2), [250, 250]);
 });
 
 test('slicer: supports under an overhang, brim, gyroid and ironing', () => {

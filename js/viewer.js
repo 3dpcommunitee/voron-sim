@@ -312,7 +312,9 @@ export class Viewer {
         }
         if (this.layers.length) this.layers[this.layers.length - 1].tEnd = this.tEnd[i];
         const fc = feats ? feats[i] : -1;
-        if (this.colorMode === 'type' && feats) {
+        if (opts.colorOf) {
+          col.setHex(opts.colorOf(i));
+        } else if (this.colorMode === 'type' && feats) {
           col.copy(FEATURE_COLORS[fc] || FEATURE_COLORS[0]);
         } else if (this.colorMode === 'speed') {
           const f = Math.min(1, (info[i].speed || 0) / vMax);
@@ -366,7 +368,24 @@ export class Viewer {
     this.otherLines.visible = this.showTravel;
     this.scene.add(this.otherLines);
     this.time = this.totalTime;
+    this.applyClip();
     this.showTime(this.totalTime);
+  }
+
+  // Hide everything below height z (Preview: bottom handle of the layer slider). null = show all.
+  setZClip(z) {
+    this.zClip = z;
+    this.applyClip();
+    this.render();
+  }
+  applyClip() {
+    const on = this.zClip !== null && this.zClip !== undefined;
+    if (on) {
+      this.renderer.localClippingEnabled = true;
+      this.clipPlane ||= new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+      this.clipPlane.constant = -this.zClip;
+    }
+    for (const o of [this.extrudeObj, this.otherLines]) if (o) o.material.clippingPlanes = on ? [this.clipPlane] : null;
   }
 
   // index of the first segment that is not finished at time t
