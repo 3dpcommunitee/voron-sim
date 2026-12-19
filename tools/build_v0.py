@@ -28,6 +28,8 @@ def material(n):
     th = '/Mini Stealthburner:' in n
     if '/Printed Parts' in n or re.search(r'^(Display Diffuser|Logo Insert)$', leaf):
         if leaf == 'Display Diffuser': return 'ptfe'
+        # the logo in the [a]_ Mini Stealthburner cowling: main color, so it shows on the accent cowling
+        if th and leaf == 'Logo Insert': return 'thmain'
         if ACCENT.match(leaf) and leaf != 'Door Latch': return 'thaccent' if th else 'accent'
         return 'thmain' if th else 'primary'
     if re.search(r'Door Panel|Side Panel|Tophat Side Panel|Tophat Top Panel|Motor Panel', leaf): return 'glass'
@@ -50,7 +52,9 @@ buckets = {}
 for key in data.files:
     if key[0] != 'v': continue
     tag = int(key[1:]); n = info[tag]['name']
-    if any(re.search(s, n) for s in SKIP): continue
+    # the last SKIP pattern (small electronic parts: LOGO, Body:, ...) must not drop printed parts
+    # such as the skirt "Logo Insert" or the Mini Stealthburner "Extriuder Midbody" (both [a]_ print files)
+    if any(re.search(s, n) for s in SKIP[:-1]) or ('/Printed Parts' not in n and re.search(SKIP[-1], n)): continue
     buckets.setdefault(material(n), []).append((data[key].astype(np.float64), data['f%d' % tag]))
 
 # place: bed centre at x/y 175 (like the 2.4 view), frame bottom near z -130
