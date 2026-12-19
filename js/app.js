@@ -2,6 +2,7 @@
 import { DEFAULT_CONFIG, addMissingSections } from './default-config.js';
 import { BOARDS, swapBoard, detectBoard } from './boards.js';
 import { checkConfig, printerSettings } from './config.js';
+import { PRINTERS, v24SizeOf, setV24Size } from './sizes.js';
 import { VirtualPrinter, GcodeError } from './printer.js';
 import { makeTestCube, LESSONS } from './sample-gcode.js';
 import { Viewer, CAM_PLACES, CAM_DEFAULT, CAM_LIMITS, saveCamOpts } from './viewer.js';
@@ -153,6 +154,7 @@ function runCheck() {
   renderProblems(lastCheck.problems);
   storeConfig(text.value);
   renderBoard();
+  renderSize();
   return lastCheck;
 }
 
@@ -171,8 +173,12 @@ text.addEventListener('keydown', (e) => {
 });
 $('cfg-restart').addEventListener('click', () => { startPrinter(runCheck()); showPage('dashboard'); });
 $('cfg-reset').addEventListener('click', () => {
-  if (text.value !== DEFAULT_CONFIG && !window.confirm('Replace your changes with the stock config?')) return;
-  text.value = DEFAULT_CONFIG; runCheck();
+  // stock config at the size of the printer now (250, 300 or 350)
+  const s = printerSettings((lastCheck || checkConfig(text.value)).sections);
+  const n = v24SizeOf(s.max[0], s.max[1]) || 350;
+  const stock = setV24Size(DEFAULT_CONFIG, n).text;
+  if (text.value !== stock && !window.confirm(`Replace your changes with the stock Voron 2.4 ${n} config?`)) return;
+  text.value = stock; runCheck();
 });
 $('cfg-open').addEventListener('change', async (e) => {
   const f = e.target.files[0]; e.target.value = '';
@@ -182,6 +188,29 @@ $('cfg-open').addEventListener('change', async (e) => {
 });
 $('cfg-download').addEventListener('click', () => download('printer.cfg', text.value));
 $('board-dl').addEventListener('click', () => download('printer.cfg', text.value));
+
+// ================================================================ printer size (Machine page)
+for (const n of PRINTERS.v24.sizes) { const o = document.createElement('option'); o.value = n; o.textContent = `Voron 2.4 ${n} (${n} x ${n} x ${PRINTERS.v24.z[n]} mm)`; $('size-pick').append(o); }
+function renderSize() {
+  const s = printerSettings((lastCheck || checkConfig(text.value)).sections);
+  const now = v24SizeOf(s.max[0], s.max[1]);
+  $('size-now').textContent = now ? `Now: ${now} (${s.max[0]} x ${s.max[1]} x ${s.max[2]} mm)` : `Now: ${s.max[0]} x ${s.max[1]} mm (not a stock size)`;
+  if (now && !$('size-pick').dataset.touched) $('size-pick').value = now;
+}
+$('size-pick').addEventListener('change', () => { $('size-pick').dataset.touched = '1'; });
+$('size-set').addEventListener('click', () => {
+  const n = Number($('size-pick').value);
+  const r = setV24Size(text.value, n);
+  text.value = r.text;
+  const ul = $('size-changes'); ul.textContent = '';
+  for (const c of r.changes) { const li = document.createElement('li'); li.textContent = c; ul.append(li); }
+  $('size-changes-sum').textContent = `${r.changes.length} changes for the Voron 2.4 ${n}`;
+  $('size-changes-box').hidden = false;
+  delete $('size-pick').dataset.touched;
+  startPrinter(runCheck());
+  logLine(`Printer size: Voron 2.4 ${n} (${r.changes.length} changes in printer.cfg). Klipper restarted.`);
+  renderSize();
+});
 
 // ================================================================ board swap (Machine page)
 function renderBoard() {
@@ -232,6 +261,7 @@ function startPrinter(check) {
   lastSettings = s;
   printer = new VirtualPrinter(s, { log: logLine });
   if (viewer) viewer.configure(s);
+  { const n = v24SizeOf(s.max[0], s.max[1]); const pn = document.querySelector('.pname'); if (pn) pn.textContent = 'Voron 2.4 ' + (n || `${s.max[0]} x ${s.max[1]}`); }
   bedSize = [s.max[0], s.max[1], s.max[2]];
   if (prep && prep.plate.size.join() !== bedSize.join()) prep.setBedSize(bedSize);
   if (preview) preview.configure(s);

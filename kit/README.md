@@ -82,6 +82,21 @@ USB cable unplugged.
 After a fault: clear it, then `FIRMWARE_RESTART`. If Klipper does not answer, use the Mainsail
 power menu > Klipper > Restart, then `FIRMWARE_RESTART`.
 
+## Printer size (250, 300 or 350)
+
+The kit starts as a Voron 2.4 350. `printer_data/config/sizes/` (also in Mainsail, Machine
+page, folder `sizes`) has the stock config for each size:
+`printer-250.cfg`, `printer-300.cfg` and `printer-350.cfg`. Only the size values are
+different (X/Y/Z limits, Z endstop place, gantry corners, leveling points, brush), with the
+values from the official Voron config.
+
+1. Copy the file for your size over `printer_data/config/printer.cfg`
+   (or paste its text into printer.cfg in Mainsail).
+2. `FIRMWARE_RESTART`. The simulated machine and the chamber camera take the new size
+   from printer.cfg.
+3. In OrcaSlicer use the same size: `orca/Voron-2.4-250-Sim-Kit.json`,
+   `orca/Voron-2.4-300-Sim-Kit.json` or `orca/Voron-2.4-350-Sim-Kit.json`.
+
 ## Your files
 
 All data is in `kit/printer_data/` on your computer:
