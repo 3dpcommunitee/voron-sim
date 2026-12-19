@@ -490,11 +490,18 @@ export function slice(tris, userSettings = {}, progress = () => {}) {
   W.line(`; enable_support = ${s.supportEnable}, support_on_build_plate_only = ${s.supportBuildPlateOnly}, support_threshold_angle = ${s.supportAngle}`);
   W.line(`; brim_width = ${s.brimWidth}, ironing = ${s.ironing}, seam_position = ${s.seamPosition}, wall_sequence = ${s.wallOrder}, z_hop = ${s.zHop}`);
   W.line('; HEADER_STATS');
-  W.line(`M140 S${firstBed} ; start bed heating`);
-  W.line('M104 S150 ; preheat nozzle (no ooze)');
-  W.line('PRINT_START');
-  W.line(`M190 S${firstBed} ; wait for bed`);
-  W.line(`M109 S${firstTemp} ; wait for hotend`);
+  if (s.startGcode && s.startGcode.trim()) {
+    // the printer preset's "Machine start G-code" (OrcaSlicer placeholders already filled in)
+    W.line('; MACHINE_START_GCODE_BEGIN');
+    for (const l of s.startGcode.split('\n')) W.line(l);
+    W.line('; MACHINE_START_GCODE_END');
+  } else {
+    W.line(`M140 S${firstBed} ; start bed heating`);
+    W.line('M104 S150 ; preheat nozzle (no ooze)');
+    W.line('PRINT_START');
+    W.line(`M190 S${firstBed} ; wait for bed`);
+    W.line(`M109 S${firstTemp} ; wait for hotend`);
+  }
   W.line('G90');
   W.line('M83 ; relative extrusion');
   W.line('M107');
@@ -629,7 +636,8 @@ export function slice(tris, userSettings = {}, progress = () => {}) {
   W.retract();
   W.setType('Custom');
   W.line('M107');
-  W.line('PRINT_END');
+  if (s.endGcode && s.endGcode.trim()) { W.line('; MACHINE_END_GCODE_BEGIN'); for (const l of s.endGcode.split('\n')) W.line(l); W.line('; MACHINE_END_GCODE_END'); }
+  else W.line('PRINT_END');
 
   const grams = W.e * W.filArea / 1000 * s.filamentDensity;
   const stats = {

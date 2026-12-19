@@ -22,8 +22,52 @@ try { host = window.top && window.top !== window && window.top.__voronCamera; } 
 if (host) {
   const detach = host.attach(canvas);
   addEventListener('pagehide', detach);
+  placePanel(host);
 } else {
   standalone().catch((e) => { msg.textContent = 'Camera error: ' + e.message; console.error(e); });
+}
+
+// ------------------------------------------------------------------ "Move camera" panel
+// Choose the corner of the frame for the camera, and fine adjust. Saved in this browser.
+function placePanel(api) {
+  const btn = document.getElementById('cam-btn'), panel = document.getElementById('cam-panel');
+  const placesEl = document.getElementById('cam-places'), slidersEl = document.getElementById('cam-sliders');
+  if (!btn || !panel) return;
+  const LABEL = {
+    height: ['Height', 'mm'], dist: ['Closer (+) / farther (-)', 'mm'], pan: ['Turn left (-) / right (+)', '°'],
+    tilt: ['Tilt down (-) / up (+)', '°'], fov: ['Lens angle (zoom out = more)', '°'],
+  };
+  let opts = api.getOpts();
+  const placeBtns = {};
+  for (const [k, pl] of Object.entries(api.places)) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = pl.name; b.dataset.place = k;
+    b.addEventListener('click', () => { opts = api.setOpts({ ...api.defaults, fov: opts.fov, place: k }); sync(); });
+    placesEl.appendChild(b); placeBtns[k] = b;
+  }
+  const inputs = {};
+  for (const [k, [lo, hi]] of Object.entries(api.limits)) {
+    const row = document.createElement('label');
+    const name = document.createElement('span'), val = document.createElement('output');
+    name.textContent = LABEL[k] ? LABEL[k][0] : k;
+    const r = document.createElement('input');
+    r.type = 'range'; r.min = lo; r.max = hi; r.step = 1;
+    r.addEventListener('input', () => { opts = api.setOpts({ ...opts, [k]: Number(r.value) }); sync(); });
+    row.append(name, r, val);
+    slidersEl.appendChild(row);
+    inputs[k] = { r, val };
+  }
+  function sync() {
+    for (const [k, b] of Object.entries(placeBtns)) b.classList.toggle('on', k === opts.place);
+    for (const [k, { r, val }] of Object.entries(inputs)) { r.value = opts[k]; val.textContent = opts[k] + (LABEL[k] ? LABEL[k][1] : ''); }
+  }
+  document.getElementById('cam-reset').addEventListener('click', () => { opts = api.setOpts({ ...api.defaults, place: opts.place }); sync(); });
+  document.getElementById('cam-close').addEventListener('click', () => { panel.hidden = true; });
+  btn.addEventListener('click', () => { panel.hidden = !panel.hidden; if (!panel.hidden) { opts = api.getOpts(); sync(); } });
+  // a change in another tab or window
+  addEventListener('storage', (e) => { if (e.key === 'voronsim.webcam') { opts = api.getOpts(); sync(); } });
+  btn.hidden = false;
+  sync();
 }
 
 // ------------------------------------------------------------------ kit mode
@@ -78,6 +122,12 @@ async function standalone() {
   }
   viewer.attachCamera(canvas);
   addEventListener('resize', () => viewer.render());
+  const V = await import('./viewer.js');
+  placePanel({
+    places: V.CAM_PLACES, defaults: V.CAM_DEFAULT, limits: V.CAM_LIMITS,
+    getOpts: () => ({ ...viewer.camOpts }),
+    setOpts: (o) => { const n = V.saveCamOpts(o); viewer.setCamOpts(n); return n; },
+  });
 
   let file = '', pos = 0, live = null, loaded = '', state = '', phys = false;
   const show = () => {

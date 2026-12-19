@@ -13,6 +13,42 @@ const OTHER_COLORS = {
 const LED = { idle: 0xf2f2f2, home: 0x2f7bff, probe: 0xb44dff, extrude: 0xffffff, travel: 0xffffff, wait: 0xff5a1f };
 const MAX_SOLID = 600000; // above this many extrusion moves, draw thin lines (faster)
 
+// ---- chamber camera places. Frame inside (all sizes): X -70 .. X+70, Y -20 .. Y+80,
+// Z -40 (bed level 0) .. Zmax+120. The Z belts are in the corners (X -80..-46, Y -1..8), so
+// the camera sits in front of them and a little in from the side. Real chamber cameras sit in a corner of the frame, not in the
+// middle of the front, so the default is the top front left corner, looking down on the bed.
+export const CAM_KEY = 'voronsim.webcam';
+export const CAM_PLACES = {
+  tl: { name: 'Top left', pose: (X, Y, Z) => [[-38, -16, Z + 85], [X * 0.55, Y * 0.55, 0]] },
+  tr: { name: 'Top right', pose: (X, Y, Z) => [[X + 38, -16, Z + 85], [X * 0.45, Y * 0.55, 0]] },
+  bl: { name: 'Bottom left', pose: (X, Y, Z) => [[-38, -16, 30], [X * 0.62, Y * 0.66, 0]] },
+  br: { name: 'Bottom right', pose: (X, Y, Z) => [[X + 38, -16, 30], [X * 0.38, Y * 0.66, 0]] },
+  front: { name: 'Front middle (old)', pose: (X, Y) => [[X * 0.5, -30, 58], [X * 0.5, Y * 0.62, 0]] },
+};
+// fine adjust: height and closer/farther in mm, turn and tilt in degrees, fov = lens angle
+export const CAM_DEFAULT = { place: 'tl', height: 0, dist: 0, pan: 0, tilt: 0, fov: 72 };
+export const CAM_LIMITS = { height: [-150, 150], dist: [-150, 250], pan: [-45, 45], tilt: [-40, 40], fov: [35, 110] };
+
+export function normCamOpts(o) {
+  const r = { ...CAM_DEFAULT };
+  if (o && typeof o === 'object') {
+    if (CAM_PLACES[o.place]) r.place = o.place;
+    for (const [k, [lo, hi]] of Object.entries(CAM_LIMITS)) {
+      const v = Number(o[k]);
+      if (Number.isFinite(v)) r[k] = Math.min(hi, Math.max(lo, v));
+    }
+  }
+  return r;
+}
+export function loadCamOpts() {
+  try { return normCamOpts(JSON.parse(localStorage.getItem(CAM_KEY) || 'null')); } catch { return { ...CAM_DEFAULT }; }
+}
+export function saveCamOpts(o) {
+  const n = normCamOpts(o);
+  try { localStorage.setItem(CAM_KEY, JSON.stringify(n)); } catch { /* private mode */ }
+  return n;
+}
+
 export class Viewer {
   constructor(container) {
     this.container = container;
@@ -46,6 +82,9 @@ export class Viewer {
     this.showTravel = true;
     this.filamentColor = 0xd2232a;
     this.cams = []; // chamber camera views (see attachCamera)
+    this.camOpts = loadCamOpts();
+    // the camera place can change in another page (camera.html in an iframe, other tab)
+    window.addEventListener('storage', (e) => { if (e.key === CAM_KEY) this.setCamOpts(loadCamOpts()); });
     this.colorMode = 'layer';
     this.size = [350, 350, 310];
     this.model = new PrinterModel(this.size, () => this.render());
@@ -98,15 +137,39 @@ export class Viewer {
     this.render();
   }
 
-  // ---- chamber camera: fixed, wide angle, low at the front of the bed, looking to the back
-  // (like a real camera on the front frame). Renders the same scene into another canvas.
+  // ---- chamber camera: fixed, wide angle, like a real camera on the frame. The place is a
+  // setting (see CAM_PLACES and camera.html): a top or bottom corner at the front, or the old
+  // front-middle place, plus fine adjust. Renders the same scene into another canvas.
+  setCamOpts(o) {
+    this.camOpts = normCamOpts(o);
+    for (const cv of this.cams) this.chamberPose(cv.camera);
+    this.render();
+  }
+
   chamberPose(cam) {
-    const [X, Y] = this.size;
-    cam.fov = 70; cam.near = 2; cam.far = 5000;
-    cam.position.set(X * 0.5, -30, 58);
+    const [X, Y, Z] = this.size;
+    const o = this.camOpts || (this.camOpts = loadCamOpts());
+    const pl = CAM_PLACES[o.place] || CAM_PLACES[CAM_DEFAULT.place];
+    const [pos, tgt] = pl.pose(X, Y, Z);
+    const p = new THREE.Vector3(...pos), t = new THREE.Vector3(...tgt);
+    p.z += o.height;
+    // closer / farther: move along the line of sight (never past the look point)
+    const dir = t.clone().sub(p);
+    const len = dir.length();
+    p.addScaledVector(dir.normalize(), Math.min(o.dist, len - 40));
+    // turn and tilt: move the look point around the camera
+    const v = t.clone().sub(p);
+    const horiz = Math.hypot(v.x, v.y);
+    const yaw = Math.atan2(v.y, v.x) - o.pan * Math.PI / 180;
+    const pitch = Math.atan2(v.z, horiz) + o.tilt * Math.PI / 180;
+    const r = v.length();
+    t.set(p.x + r * Math.cos(pitch) * Math.cos(yaw), p.y + r * Math.cos(pitch) * Math.sin(yaw), p.z + r * Math.sin(pitch));
+    cam.fov = o.fov; cam.near = 2; cam.far = 5000;
+    cam.position.copy(p);
     cam.up.set(0, 0, 1);
-    cam.lookAt(X * 0.5, Y * 0.62, 0);
+    cam.lookAt(t);
     cam.updateProjectionMatrix();
+    return t;
   }
 
   attachCamera(canvas) {
@@ -153,9 +216,8 @@ export class Viewer {
 
   // Main 3D view from the chamber camera place (Reset view goes back).
   cameraView() {
-    this.chamberPose(this.camera);
-    const [X, Y] = this.size;
-    this.controls.target.set(X * 0.5, Y * 0.62, 0);
+    const t = this.chamberPose(this.camera);
+    this.controls.target.copy(t);
     this.controls.update();
     this.render();
   }
@@ -250,7 +312,9 @@ export class Viewer {
         }
         if (this.layers.length) this.layers[this.layers.length - 1].tEnd = this.tEnd[i];
         const fc = feats ? feats[i] : -1;
-        if (this.colorMode === 'type' && feats) {
+        if (opts.colorOf) {
+          col.setHex(opts.colorOf(i));
+        } else if (this.colorMode === 'type' && feats) {
           col.copy(FEATURE_COLORS[fc] || FEATURE_COLORS[0]);
         } else if (this.colorMode === 'speed') {
           const f = Math.min(1, (info[i].speed || 0) / vMax);
@@ -304,7 +368,24 @@ export class Viewer {
     this.otherLines.visible = this.showTravel;
     this.scene.add(this.otherLines);
     this.time = this.totalTime;
+    this.applyClip();
     this.showTime(this.totalTime);
+  }
+
+  // Hide everything below height z (Preview: bottom handle of the layer slider). null = show all.
+  setZClip(z) {
+    this.zClip = z;
+    this.applyClip();
+    this.render();
+  }
+  applyClip() {
+    const on = this.zClip !== null && this.zClip !== undefined;
+    if (on) {
+      this.renderer.localClippingEnabled = true;
+      this.clipPlane ||= new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+      this.clipPlane.constant = -this.zClip;
+    }
+    for (const o of [this.extrudeObj, this.otherLines]) if (o) o.material.clippingPlanes = on ? [this.clipPlane] : null;
   }
 
   // index of the first segment that is not finished at time t
