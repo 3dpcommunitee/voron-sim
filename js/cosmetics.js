@@ -135,6 +135,12 @@ function showRow(k) {
 }
 function showAll() { for (const k of Object.keys(rows)) showRow(k); }
 
+// an old cached cosmetics.html (no Default box) with this new script: make the box here
+if (!$('c-defs')) {
+  const sec = document.createElement('div'); sec.className = 'sec'; sec.textContent = 'Default colors';
+  const box = document.createElement('div'); box.id = 'c-defs';
+  const at = $('c-glass').closest('label'); at.before(sec, box);
+}
 for (const n of DEFS) makeRow($('c-defs'), 'def' + n, 'Default ' + n, DEF_HELP[n] + ': all parts with "' + n + '" ticked use it', false);
 for (const [k, label, help] of COSMETIC_PARTS) makeRow($('c-parts'), k, label, help);
 // Split toolhead: one color for each printed piece of the Stealthburner and Clockwork.
