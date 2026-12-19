@@ -176,6 +176,19 @@ export class VirtualPrinter {
       throw new GcodeError(`Printer is shutdown: ${this.shutdown}\nOnce the underlying issue is corrected, use the "FIRMWARE_RESTART" command to reset the firmware, reload the config, and restart the host software.`);
     }
 
+    // A built-in command under its rename_existing name (KNOMI.cfg: "G28.1", "M109.1",
+    // "BTT_QUAD_GANTRY_LEVEL"): run the built-in, not the macro that took its name
+    const tok = line.split(/\s+/)[0].toUpperCase();
+    if (!this.renames) { this.renames = new Map(); for (const [n, mm] of this.s.macros) if (mm.rename) this.renames.set(mm.rename, n); }
+    const orig = this.renames.get(tok);
+    if (orig && this.commands[orig]) {
+      const r = line.slice(tok.length);
+      const p2 = /^[GM]\d/.test(orig) ? parseTradParams(r) : parseExtParams(r);
+      this.commands[orig].call(this, p2, orig + r, r);
+      this.onChange();
+      return;
+    }
+
     // user macros first (they can override built-in commands)
     if (this.s.macros.has(cmd)) return this.runMacro(cmd, line, rest);
 
@@ -791,6 +804,12 @@ VirtualPrinter.prototype.commands = {
     const v = (p.VARIABLE || '').toLowerCase();
     if (!(v in this.macroVars.get(m))) throw new GcodeError(`Unknown gcode_macro variable '${p.VARIABLE}'`);
     this.macroVars.get(m)[v] = parseLiteral(p.VALUE || '');
+    // KNOMI round LCD (BIGTREETECH KNOMI.cfg): its screen follows these variables
+    if (m === '_KNOMI_STATUS') {
+      const k = this.macroVars.get(m);
+      const st = ['homing', 'probing', 'qgling', 'heating_nozzle', 'heating_bed'].find((n) => k[n] === true || k[n] === 'True');
+      if ((st || null) !== (this.ad.knomi || null)) this.setAd({ knomi: st || null });
+    }
   },
   M999() {},
   // pause_resume: the simulator pauses the playback (see app.js), so these do nothing here

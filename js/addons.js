@@ -4,7 +4,8 @@
 // tools/build_addons.py, see models/README.md.
 // The choices and colors are kept with the other cosmetics (localStorage 'voronsim.cosmetics'):
 //   c.bt (Box Turtle on top), c.sc (number of StealthChanger tools, 0 = off), c.fx (FilamATrix),
-//   colors btMain, btAccent, btLed, spool1..4, scDock, scDockAccent, scTool1..5.
+//   c.knomi (BIGTREETECH KNOMI round LCD on the Stealthburner face, on every StealthChanger tool),
+//   colors btMain, btAccent, btLed, spool1..4, scDock, scTool1..5.
 // Units mm, Z up, printer coordinates (nozzle tip of the toolhead = toolhead group origin).
 import * as THREE from '../vendor/three.bundle.min.js';
 import { loadVsm } from './model-loader.js';
@@ -37,7 +38,6 @@ export const ADDON_PARTS = [
   ['spool3', 'Lane 3 filament', 'Filament color in lane 3', 'bt'],
   ['spool4', 'Lane 4 filament', 'Filament color in lane 4', 'bt'],
   ['scDock', 'Docks (main)', 'DraftShift Modular Dock frame, base and back', 'sc'],
-  ['scDockAccent', 'Docks (accent)', 'KNOMI LCD boxes on the docks ("[a]_" container)', 'sc'],
   ['scTool1', 'Tool T1 (main)', 'Stealthburner main color of tool T1 (T0 uses the toolhead colors)', 'sc'],
   ['scTool2', 'Tool T2 (main)', 'Stealthburner main color of tool T2', 'sc'],
   ['scTool3', 'Tool T3 (main)', 'Stealthburner main color of tool T3', 'sc'],
@@ -72,17 +72,29 @@ export function setLaneLed(lane, color) {
 
 export { maxTools };
 
-// The KNOMI round LCD picture (240 x 240): tool number, temperature, a ring in the tool color
+// The KNOMI round LCD picture (240 x 240), drawn here (not the BIGTREETECH animations):
+// two eyes, the tool name, and the printer state from the KNOMI.cfg variables.
+// o = { title: 'T0', state: 'standby' | 'docked' | 'homing' | 'probing' | 'qgling' |
+//       'heating_nozzle' | 'heating_bed' | 'printing', color: ring color }
+const KNOMI_TEXT = { standby: 'Ready', docked: 'Docked', homing: 'Homing', probing: 'Probing', qgling: 'QGL',
+  heating_nozzle: 'Heating nozzle', heating_bed: 'Heating bed', printing: 'Printing' };
 export function drawKnomi(ctx, o) {
-  const s = 240, g = ctx;
-  g.fillStyle = '#000'; g.fillRect(0, 0, s, s);
-  g.lineWidth = 14; g.strokeStyle = '#222'; g.beginPath(); g.arc(120, 120, 104, 0, Math.PI * 2); g.stroke();
-  const f = Math.max(0, Math.min(1, o.ring == null ? 1 : o.ring));
-  g.strokeStyle = o.color || '#22ff66'; g.beginPath(); g.arc(120, 120, 104, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); g.stroke();
+  const g = ctx, st = o.state || 'standby';
+  g.fillStyle = '#000'; g.fillRect(0, 0, 240, 240);
+  g.lineWidth = 10; g.strokeStyle = o.color || '#2a9df4'; g.beginPath(); g.arc(120, 120, 110, 0, Math.PI * 2); g.stroke();
+  const hot = st.startsWith('heating');
+  g.fillStyle = hot ? '#ff7a2a' : st === 'docked' ? '#5a6b7a' : '#7fe0ff';
+  const eye = (x) => {
+    if (st === 'docked') { g.fillRect(x - 22, 98, 44, 8); return; }            // closed eyes: asleep in the dock
+    const look = st === 'homing' || st === 'qgling' ? 10 : st === 'probing' ? 0 : 0;
+    const h = st === 'printing' ? 30 : 52;
+    g.beginPath(); g.roundRect(x - 18 + look, 102 - h / 2 + (st === 'probing' ? 12 : 0), 36, h, 14); g.fill();
+  };
+  eye(82); eye(158);
   g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = 'bold 76px Arial, Helvetica, sans-serif'; g.fillText(o.title || 'T0', 120, 104);
-  g.font = '30px Arial, Helvetica, sans-serif'; g.fillStyle = o.sub2 ? '#ffb347' : '#9ad';
-  g.fillText(o.sub || '', 120, 170);
+  g.font = 'bold 30px Arial, Helvetica, sans-serif'; g.fillText(o.title || '', 120, 40);
+  g.font = '26px Arial, Helvetica, sans-serif'; g.fillStyle = hot ? '#ffb347' : '#cfe8ff';
+  g.fillText(KNOMI_TEXT[st] || st, 120, 176);
 }
 
 export class AddOns {
@@ -90,9 +102,11 @@ export class AddOns {
   // (FilamATrix depressor) and model.toolhead (shuttle, tool T0 backplate, cutter).
   constructor(model) {
     this.model = model;
-    this.want = { bt: false, sc: 0, fx: false };
+    this.want = { bt: false, sc: 0, fx: false, knomi: false };
     this.sets = {};
-    this.knomi = [];   // { canvas, tex, ctx, state }
+    this.faces = [];   // KNOMI screens: { tool, ctx, tex, state }
+    this.simState = 'standby'; // printer state for the KNOMI on the active tool
+    this.motion = 'idle';
     this.tools = [];   // docked tool groups, index = tool number (0 = on the shuttle)
     this.activeTool = 0;
   }
@@ -115,12 +129,13 @@ export class AddOns {
     setAddonColors(c);
     const X = this.model.size[0];
     const sc = Math.max(0, Math.min(maxTools(X), parseInt(c.sc, 10) || 0));
-    const want = { bt: !!c.bt, sc, fx: !!c.fx };
+    const want = { bt: !!c.bt, sc, fx: !!c.fx, knomi: !!c.knomi };
     const old = this.want; this.want = want;
     const v24 = [250, 300, 350].includes(X) && this.model.size[1] === X;
     try {
       if (want.bt !== old.bt || !this.bt) await this.showBoxTurtle(want.bt && v24);
-      if (want.sc !== old.sc || !this.dockGroup) await this.showStealthChanger(v24 ? want.sc : 0);
+      if (want.knomi !== old.knomi || this.knomiOn === undefined) await this.showKnomi(want.knomi && v24);
+      if (want.sc !== old.sc || want.knomi !== old.knomi || !this.dockGroup) await this.showStealthChanger(v24 ? want.sc : 0);
       if (want.fx !== old.fx || !this.fxGroup) await this.showFilamatrix(want.fx && v24);
     } catch (e) {
       console.warn('add-on model not loaded', e);
@@ -188,13 +203,14 @@ export class AddOns {
     const m = this.model;
     for (const t of this.tools) if (t.parent) t.parent.remove(t); // a tool can be on the shuttle
     if (!n) {
-      this.tools = []; this.knomi = []; this.activeTool = 0;
-      if (m.sbGroup) for (const c of m.sbGroup.children) c.visible = !(c.userData.part === 'p:cwbody' && this.fxOn);
+      this.tools = []; this.activeTool = 0;
+      this.faces = this.faces.filter((f) => f.tool === 0 && this.knomi0);
+      this.refreshT0();
       if (this.fxGroup) this.fxGroup.visible = !!this.fxOn;
+      this.drawFaces();
       if (this.dockGroup) this.dockGroup.visible = false;
       if (this.shuttle) this.shuttle.visible = false;
       if (this.bp0) this.bp0.visible = false;
-      this.setXCarriage(true);
       this.nTools = 0;
       return;
     }
@@ -209,27 +225,15 @@ export class AddOns {
       m.toolhead.add(this.bp0);
     }
     this.shuttle.visible = true; this.bp0.visible = true;
-    this.setXCarriage(false);
     if (this.dockGroup) { m.root.remove(this.dockGroup); }
     const g = this.dockGroup = new THREE.Group(); g.name = 'sc-docks';
-    this.knomi = []; this.tools = [];
-    const dockMats = { primary: AM.scDock, accent: AM.scDockAccent, pcb: AM.pcb, silicone: AM.silicone };
+    this.tools = [];
+    const dockMats = { primary: AM.scDock, silicone: AM.silicone };
+    this.faces = this.faces.filter((f) => f.tool === 0 && this.knomi0); // T0 face stays
     for (let i = 0; i < n; i++) {
       const dk = new THREE.Group();
-      for (const [k, geo] of Object.entries(dock)) dk.add(new THREE.Mesh(geo, dockMats[k] || AM.scDock));
-      // KNOMI round LCD on the container front
-      const cv = typeof document !== 'undefined' ? document.createElement('canvas') : null;
-      if (cv) {
-        cv.width = cv.height = 240;
-        const ctx = cv.getContext('2d');
-        const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-        const disc = new THREE.Mesh(new THREE.CircleGeometry(16.2, 48), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
-        disc.rotation.x = Math.PI / 2; disc.position.set(-0.3, -51.6, 121.5);
-        dk.add(disc);
-        const on = i === (this.activeTool ?? 0); // the active tool is on the shuttle, its dock is empty
-        const k = { ctx, tex, state: { title: 'T' + i, sub: on ? 'Active' : 'Docked', color: on ? '#2a9df4' : '#22ff66' } };
-        this.knomi.push(k); this.drawKnomi(i);
-      }
+      // the KNOMI box of the Modular Dock is not used: the KNOMI is on each tool face
+      for (const [k, geo] of Object.entries(dock)) if (dockMats[k]) dk.add(new THREE.Mesh(geo, dockMats[k]));
       dk.position.copy(this.dockPos(i, n));
       g.add(dk);
       // the tool in its dock (tool 0 starts on the shuttle)
@@ -247,6 +251,8 @@ export class AddOns {
   // ad = the simulator add-on state (js/printer.js): { tool, lanes: [state x4], loaded }
   setSim(ad) {
     this.simAd = ad;
+    this.simState = ad.knomi || 'standby';
+    if (this.knomiOn) this.drawFaces();
     if (this.nTools && ad.tool !== undefined) this.showActive(ad.tool === null ? null : Math.min(ad.tool, this.nTools - 1));
     for (let i = 0; i < 4; i++) {
       const st = ad.lanes && ad.lanes[i];
@@ -255,15 +261,27 @@ export class AddOns {
     this.model.onChange && this.model.onChange();
   }
 
+  // Which pieces of the normal toolhead (tool T0) show: StealthChanger takes the X carriage,
+  // FilamATrix changes the Clockwork body, KNOMI changes the main body (and covers the logo LED).
+  t0Part(part) {
+    if (part === 'p:xcarriage' && this.tools.length) return false;
+    if (part === 'p:cwbody' && this.fxOn) return false;
+    if ((part === 'p:body' || part === 'p:ledcarrier') && this.knomiOn) return false;
+    return true;
+  }
+  refreshT0() {
+    const m = this.model;
+    const on = !this.tools.length || this.activeTool === 0;
+    if (m.sbGroup) for (const c of m.sbGroup.children) c.visible = on ? this.t0Part(c.userData.part) : c.userData.part === 'steel';
+    if (this.knomi0) this.knomi0.visible = on && !!this.knomiOn;
+  }
+
   // k = tool on the shuttle (null = none). T0 on the shuttle is the normal toolhead model.
   showActive(k) {
     const m = this.model;
     if (!this.tools.length) return;
     this.activeTool = k;
-    if (m.sbGroup) for (const c of m.sbGroup.children) {
-      const part = c.userData.part;
-      c.visible = k === 0 ? part !== 'p:xcarriage' && !(part === 'p:cwbody' && this.fxOn) : part === 'steel';
-    }
+    this.refreshT0();
     if (this.bp0) this.bp0.visible = k === 0;
     if (this.fxGroup) this.fxGroup.visible = k === 0 && !!this.fxOn;
     this.tools.forEach((t, i) => {
@@ -274,7 +292,61 @@ export class AddOns {
         this.dockGroup.add(t); t.position.copy(this.dockPos(i)); t.visible = true;
       }
     });
-    this.knomi.forEach((_, i) => this.drawKnomi(i, i === k ? { sub: 'Active', color: '#2a9df4' } : { sub: 'Docked', color: '#22ff66' }));
+    this.drawFaces();
+  }
+
+  // ---------------------------------------------------------------- KNOMI
+  // A KNOMI face for a Stealthburner: the BIGTREETECH "StealthBurner Main Body for KNOMI" and the
+  // round LCD (1.28 inch, 240 x 240) in its top opening (centre X 0, Z 101, radius 16.9).
+  makeKnomiFace(bodyMat, tool) {
+    const g = new THREE.Group(); g.name = 'knomi';
+    g.add(new THREE.Mesh(this.knomiSet.body, bodyMat));
+    const board = new THREE.Mesh(new THREE.CylinderGeometry(18.5, 18.5, 2, 40), AM.pcb);
+    board.position.set(0, -33.5, 101); g.add(board);
+    if (typeof document !== 'undefined') {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 240;
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(16.3, 48), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+      disc.rotation.x = Math.PI / 2; disc.position.set(0, -34.8, 101);
+      g.add(disc);
+      this.faces.push({ tool, ctx: cv.getContext('2d'), tex, key: '' });
+    }
+    return g;
+  }
+
+  async showKnomi(on) {
+    const m = this.model;
+    this.knomiOn = on;
+    if (on) {
+      this.knomiSet = await this.load('knomi');
+      if (!m.sbSet) await m.cadReady;
+      if (!this.knomi0) {
+        this.knomi0 = this.makeKnomiFace(m.M.sb.body || m.thMain, 0);
+        m.toolhead.add(this.knomi0);
+      }
+    }
+    this.refreshT0();
+    this.drawFaces();
+  }
+
+  // the picture on every KNOMI: the active tool shows the printer state, docked tools sleep
+  drawFaces() {
+    const n = this.tools.length;
+    for (const f of this.faces) {
+      const active = n ? f.tool === this.activeTool : true;
+      const state = active ? (this.simState !== 'standby' ? this.simState : this.motion === 'extrude' ? 'printing' : 'standby') : 'docked';
+      const o = { title: n ? 'T' + f.tool : '', state, color: active ? '#2a9df4' : '#3a4a5a' };
+      const key = JSON.stringify(o);
+      if (key === f.key) continue;
+      f.key = key; drawKnomi(f.ctx, o); f.tex.needsUpdate = true;
+    }
+  }
+
+  // move type from the viewer ('extrude', 'travel' ...): KNOMI shows "Printing"
+  setMotion(type) {
+    const mo = type === 'extrude' ? 'extrude' : 'idle';
+    if (mo === this.motion) return;
+    this.motion = mo; if (this.knomiOn) this.drawFaces();
   }
 
   // toolhead moved: the FilamATrix arm is pushed in when it touches the depressor screw
@@ -298,11 +370,13 @@ export class AddOns {
     const mats = { fan: m.M.fan, metal: m.M.alu, steel: m.M.rail, motor: m.M.motor, ptfe: m.M.ptfe, led: m.ledMat };
     for (const [k, geo] of Object.entries(m.sbSet)) {
       if (k === 'p:xcarriage' || k === 'steel') continue; // carriage block stays on the rail
+      if (this.knomiOn && (k === 'p:body' || k === 'p:ledcarrier')) continue; // KNOMI face instead
       let mat = mats[k] || main;
       if (k.startsWith('p:')) mat = (m.SB_ACCENT.has(k.slice(2)) ? m.thAccent : main);
       t.add(new THREE.Mesh(geo, mat));
     }
     for (const [k, geo] of Object.entries(bp)) t.add(new THREE.Mesh(geo, k === 'pcb' ? AM.pcb : main));
+    if (this.knomiOn && this.knomiSet) t.add(this.makeKnomiFace(m.SB_ACCENT.has('body') ? m.thAccent : main, i));
     return t;
   }
 
@@ -310,13 +384,6 @@ export class AddOns {
     const m = this.model;
     if (!m.sbGroup) return;
     for (const c of m.sbGroup.children) if (c.userData.piece === 'xcarriage') c.visible = on;
-  }
-
-  drawKnomi(i, st) {
-    const k = this.knomi[i]; if (!k) return;
-    if (st) Object.assign(k.state, st);
-    drawKnomi(k.ctx, k.state);
-    k.tex.needsUpdate = true;
   }
 
   // ---------------------------------------------------------------- FilamATrix
@@ -328,7 +395,7 @@ export class AddOns {
       if (this.fxGroup) this.fxGroup.visible = false;
       if (this.depGroup) this.depGroup.visible = false;
       this.fxOn = false;
-      this.setPiece('cwbody', this.activeTool === 0 || !this.tools.length);
+      this.refreshT0();
       return;
     }
     const [fx, dep] = await Promise.all([this.load('filamatrix'), this.load('fx_depressor')]);
@@ -352,7 +419,7 @@ export class AddOns {
     this.depGroup.position.set(CUT_X - 40, cutY(Y), 37);
     this.fxOn = true;
     this.fxGroup.visible = this.activeTool === 0 || !this.tools.length; this.depGroup.visible = true;
-    this.setPiece('cwbody', false);
+    this.refreshT0();
   }
 
   setPiece(id, on) {

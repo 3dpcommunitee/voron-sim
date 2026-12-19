@@ -4,9 +4,11 @@
 #   boxturtle      ArmoredTurtle/BoxTurtle CAD/Cad.zip (BT_V1.1_release.step) + STLs/Voron_Hard_Mounts
 #   sc_shuttle     DraftShift/StealthChanger "CAD/SC V1.1 Shuttle + extras.step"
 #   sc_backplate   DraftShift/StealthChanger CAD/Backplates/StealthBurner.step
-#   sc_dock        DraftShift/ModularDock CAD/Dock.step (SB dock, cup blocker, KNOMI container)
+#   sc_dock        DraftShift/ModularDock CAD/Dock.step (SB dock, cup blocker)
 #   filamatrix     thunderkeys/FilamATrix CAD/Stealthburner_FilamATrix.step.zip (Clockwork 2 parts)
 #   fx_depressor   thunderkeys/FilamATrix CAD/beefy_depressor_mount_assembly.step
+#   knomi          bigtreetech/KNOMI "KNOMI1/Customized Printed Parts/StealthBurner Main Body for KNOMI.STL"
+#                  (src = the STL file; a changed Voron Stealthburner main body, GPL-3.0 like the original)
 #
 # One VSM1 file per add-on, one sub mesh per material (same format as build_stealthburner.py).
 # Material names follow the official print file prefixes: "[a]_" accent, "[f]_" flex (TPU),
@@ -19,8 +21,11 @@ import trimesh
 
 name, src, out = sys.argv[1], sys.argv[2], sys.argv[3]
 extra = sys.argv[4] if len(sys.argv) > 4 else None
-data = np.load(src + '.npz')
-info = [x for x in json.load(open(src + '.json')) if x.get('keep', True) and 'v%d' % x['tag'] in data.files]
+if name == 'knomi':
+    data, info = None, []
+else:
+    data = np.load(src + '.npz')
+    info = [x for x in json.load(open(src + '.json')) if x.get('keep', True) and 'v%d' % x['tag'] in data.files]
 
 
 def clean(n):
@@ -93,10 +98,11 @@ RULES = {
     'sc_dock': (mat_dock, None),
     'filamatrix': (mat_filamatrix, None),
     'fx_depressor': (mat_depressor, None),
+    'knomi': (lambda n: None, None),
 }
 BUDGET = {'boxturtle': {'primary': 60000, 'accent': 40000, 'flex': 8000, 'frame': 3000, 'ptfe': 400,
                         'led1': 600, 'led2': 600, 'led3': 600, 'led4': 600, 'ledbar': 2000},
-          'sc_dock': {'pcb': 2500}, 'filamatrix': {'steel': 1500}}
+          'sc_dock': {'pcb': 2500}, 'filamatrix': {'steel': 1500}, 'knomi': {'body': 16000}}
 
 # ---------------------------------------------------------------------------- moves
 # StealthChanger: its CAD and our Stealthburner mesh (nozzle tip = 0,0,0) both have the MGN12H
@@ -139,6 +145,17 @@ if name == 'boxturtle' and extra:
     for s in (250, 300, 350):
         leg = trimesh.load(f'{extra}/turtle_leg_{s}_x4.stl')
         buckets['leg%d' % s] = [(np.asarray(leg.vertices, dtype=np.float64), np.asarray(leg.faces))]
+
+if name == 'knomi':
+    # The STL is in print position (front face down). To the Stealthburner mesh (nozzle tip 0,0,0):
+    # X - 125, STL Z (depth) -> Y with the front at -39.6, STL -Y (height) -> Z with the bottom at 2.3.
+    # Checked against our stock main body: mean distance 0.46 mm.
+    m = trimesh.load(src)
+    v = np.asarray(m.vertices, dtype=np.float64)
+    x = v[:, 0] - 125.0
+    y = v[:, 2] - v[:, 2].min() - 39.6
+    z = -v[:, 1]; z = z - z.min() + 2.3
+    buckets['body'] = [(np.stack([x, y, z], 1), np.asarray(m.faces))]
 
 budget = BUDGET.get(name, {})
 buf = bytearray(b'VSM1'); buf += struct.pack('<I', len(buckets)); total = 0

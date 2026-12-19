@@ -279,6 +279,22 @@ test('add-ons: Box Turtle lane change with FilamATrix cut', () => {
   setAddons({});
 });
 
+const KC = await import('../js/addon-config.js');
+test('add-ons: KNOMI option adds KNOMI.cfg to printer.cfg, the macros run, and it comes out again', () => {
+  const k = KC.addKnomi(DEFAULT_CONFIG);
+  assert.ok(k.changed && KC.hasKnomi(k.text));
+  assert.ok(!checkConfig(k.text).problems.some((x) => x.severity === 'error'));
+  const p = newPrinter(k.text);
+  p.runScript('G28\nQUAD_GANTRY_LEVEL\nM190 S60\nM109 S200');
+  assert.equal(p.heaters.extruder.target, 200);
+  // KNOMI states were logged: homing, qgling, heating bed, heating nozzle, then back to none
+  const ks = p.adLog.map((a) => a.ad.knomi).filter((x, i, a) => x !== a[i - 1]);
+  assert.deepEqual(ks, ['homing', null, 'qgling', null, 'heating_bed', null, 'heating_nozzle', null]);
+  const back = KC.removeKnomi(k.text);
+  assert.ok(back.changed && !KC.hasKnomi(back.text));
+  assert.equal(back.text, DEFAULT_CONFIG.replace(/\n*$/, '\n'));
+});
+
 // Real Klipper (Pyodide, WebAssembly) in Node. Skip with NO_KLIPPER=1.
 if (!process.env.NO_KLIPPER) {
   try {

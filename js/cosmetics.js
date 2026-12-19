@@ -25,6 +25,7 @@ function fromHash() {
   if (h.has('bt')) c.bt = h.get('bt') === '1';
   if (h.has('sc')) c.sc = parseInt(h.get('sc'), 10) || 0;
   if (h.has('fx')) c.fx = h.get('fx') === '1';
+  if (h.has('knomi')) c.knomi = h.get('knomi') === '1';
   for (const n of DEFS) { const v = h.get('d' + n); if (v && /^[0-9a-f]{6}$/i.test(v)) c['def' + n] = '#' + v.toLowerCase(); }
   const lk = h.get('links');
   if (lk) { c.link = {}; for (const pair of lk.split(',')) { const [k, n] = pair.split(':'); if (k && DEFS.includes(+n)) c.link[k] = +n; } }
@@ -58,7 +59,7 @@ colors = initDefaults(colors);
 // add-on parts (new in this version): Box Turtle and docks start on Default 1 / 2, once
 if (!colors.addonLinks) {
   colors.addonLinks = 1;
-  for (const [k, n] of [['btMain', 1], ['btAccent', 2], ['scDock', 1], ['scDockAccent', 2]]) if (!(k in colors.link)) colors.link[k] = n;
+  for (const [k, n] of [['btMain', 1], ['btAccent', 2], ['scDock', 1]]) if (!(k in colors.link)) colors.link[k] = n;
 }
 resolveLinks();
 
@@ -166,10 +167,12 @@ const addonBox = document.createElement('div'); addonBox.id = 'c-addons';
   addonBox.append(sec,
     mk('<label class="chk"><input type="checkbox" id="c-bt"> Box Turtle on top (4 lanes, LEDs)</label>'),
     mk('<div id="c-bt-parts" class="sub" hidden></div>'),
+    mk('<label class="chk"><input type="checkbox" id="c-knomi"> KNOMI round LCD on the toolhead face</label>'),
+    mk('<p class="muted" id="c-knomi-note" style="margin:0 0 6px 26px">On every StealthChanger tool too. The simulator adds the KNOMI macros (BIGTREETECH KNOMI.cfg) to printer.cfg.</p>'),
     mk('<label class="chk">StealthChanger tools <select id="c-sc" aria-label="StealthChanger tools" style="width:auto;margin:0 0 0 6px"></select></label>'),
     mk('<div id="c-sc-parts" class="sub" hidden></div>'),
     mk('<label class="chk"><input type="checkbox" id="c-fx"> FilamATrix filament cutter</label>'),
-    mk('<p class="muted" style="margin:4px 0 0">From the open source files: ArmoredTurtle Box Turtle, DraftShift StealthChanger and Modular Dock (KNOMI LCD box), thunderkeys FilamATrix.</p>'));
+    mk('<p class="muted" style="margin:4px 0 0">From the open source files: ArmoredTurtle Box Turtle, DraftShift StealthChanger and Modular Dock, thunderkeys FilamATrix, BIGTREETECH KNOMI.</p>'));
   $('c-parts').previousElementSibling.before(addonBox);
   for (const [k, label, help, grp] of ADDON_PARTS) makeRow($(grp === 'bt' ? 'c-bt-parts' : 'c-sc-parts'), k, label, help);
 }
@@ -184,7 +187,7 @@ function showAddons() {
   }
   const sc = Math.min(n, colors.sc || 0);
   sel.value = String(sc >= 2 ? sc : 0);
-  $('c-bt').checked = !!colors.bt; $('c-fx').checked = !!colors.fx;
+  $('c-bt').checked = !!colors.bt; $('c-fx').checked = !!colors.fx; $('c-knomi').checked = !!colors.knomi;
   $('c-bt-parts').hidden = !colors.bt;
   $('c-sc-parts').hidden = !(sc >= 2);
   // tool colors: T1 .. T(n-1)
@@ -192,6 +195,7 @@ function showAddons() {
 }
 $('c-bt').addEventListener('change', (e) => { colors.bt = e.target.checked; showAddons(); apply(); if (!still) setTimeout(front, 300); });
 $('c-fx').addEventListener('change', (e) => { colors.fx = e.target.checked; showAddons(); apply(); });
+$('c-knomi').addEventListener('change', (e) => { colors.knomi = e.target.checked; showAddons(); apply(); });
 $('c-sc').addEventListener('change', (e) => { colors.sc = parseInt(e.target.value, 10) || 0; showAddons(); apply(); });
 // Split toolhead: one color for each printed piece of the Stealthburner and Clockwork.
 // Off: the pieces go back to the toolhead main / accent colors (the piece colors are kept for next time).
@@ -219,11 +223,11 @@ const splitAvail = (id) => { $('c-split-row').hidden = !isV24(id); $('c-sb-parts
 showSplit();
 showAddons();
 function setAll(c) {
-  const { thSplit, link, def3, addonLinks, bt, sc, fx } = colors;
+  const { thSplit, link, def3, addonLinks, bt, sc, fx, knomi } = colors;
   const keep = Object.fromEntries(ADDON_PARTS.map(([k]) => [k, colors[k]]));
   // a preset or the Voron default: Default 1 / 2 take its primary / accent color; links stay
   // (the add-on choices and colors stay too)
-  colors = { ...COSMETIC_DEFAULT, ...keep, ...c, thSplit, link, def1: c.primary, def2: c.accent, def3, addonLinks, bt, sc, fx };
+  colors = { ...COSMETIC_DEFAULT, ...keep, ...c, thSplit, link, def1: c.primary, def2: c.accent, def3, addonLinks, bt, sc, fx, knomi };
   // the pieces follow the new main / accent colors
   for (const [id, d] of Object.entries(sbPieces)) colors['sb_' + id] = sbBase(d);
   resolveLinks();
@@ -245,6 +249,7 @@ $('c-share').addEventListener('click', async () => {
   const lk = Object.entries(colors.link || {}).map(([k, n]) => k + ':' + n).join(',');
   if (lk) h.set('links', lk);
   if (colors.thSplit) { h.set('split', '1'); for (const [id] of SB_PIECES) if (colors['sb_' + id]) h.set('sb_' + id, colors['sb_' + id].slice(1)); }
+  if (colors.knomi) h.set('knomi', '1');
   if (colors.bt || colors.sc || colors.fx) {
     if (colors.bt) h.set('bt', '1');
     if (colors.sc) h.set('sc', String(colors.sc));

@@ -9,7 +9,8 @@ license as this project.
 | printer_static.vsm.gz, printer_gantry.vsm.gz, printer_xbeam.vsm.gz | Voron 2.4 full assembly STEP (250 size, exported from the official Voron-2 CAD), stretched to the 350 size | https://github.com/VoronDesign/Voron-2 (CAD/) | GPL-3.0 |
 | boxturtle.vsm.gz | BT_V1.1_release.step (CAD/Cad.zip) and the Voron hard mount legs (STLs/Voron_Hard_Mounts/turtle_leg_*_x4.stl), built with tools/build_addons.py | https://github.com/ArmoredTurtle/BoxTurtle | GPL-3.0 |
 | sc_shuttle.vsm.gz, sc_backplate.vsm.gz | SC V1.1 Shuttle + extras.step, CAD/Backplates/StealthBurner.step (tools/build_addons.py) | https://github.com/DraftShift/StealthChanger | GPL-3.0 |
-| sc_dock.vsm.gz | CAD/Dock.step: Stealthburner dock, cup blocker, KNOMI container (tools/build_addons.py) | https://github.com/DraftShift/ModularDock | GPL-3.0 |
+| sc_dock.vsm.gz | CAD/Dock.step: Stealthburner dock, cup blocker (tools/build_addons.py) | https://github.com/DraftShift/ModularDock | GPL-3.0 |
+| knomi.vsm.gz | KNOMI1/Customized Printed Parts/StealthBurner Main Body for KNOMI.STL (tools/build_addons.py) | https://github.com/bigtreetech/KNOMI | repo has no LICENSE file; the part is a changed Voron Stealthburner main body (GPL-3.0) |
 | filamatrix.vsm.gz, fx_depressor.vsm.gz | CAD/Stealthburner_FilamATrix.step.zip (Clockwork 2 parts) and CAD/beefy_depressor_mount_assembly.step (tools/build_addons.py) | https://github.com/thunderkeys/FilamATrix | GPL-3.0 |
 | bed350.vsm.gz | MIC6_Bed_V2_350.step (350 mm bed plate) | https://github.com/VoronDesign/Voron-2 (Drawing_DXFs/Build_Plate/) | GPL-3.0 |
 

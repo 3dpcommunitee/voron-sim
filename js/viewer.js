@@ -442,6 +442,7 @@ export class Viewer {
     this.model.setEndstops(Math.abs(x - e[0]) < 0.05, Math.abs(y - e[1]) < 0.05,
       Math.abs(z - e[2]) < 0.05 && Math.hypot(x - this.zPinXY[0], y - this.zPinXY[1]) < 2);
     this.model.setLed(LED[type] || LED.idle);
+    if (this.model.addons) this.model.addons.setMotion(type);
     this.toolPos = [x, y, z];
     this.render();
   }
