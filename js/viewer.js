@@ -297,6 +297,7 @@ export class Viewer {
     const feats = opts.features || null;
     const hidden = opts.hidden || null;
     const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    const travelCol = opts.travelColor !== undefined ? new THREE.Color(opts.travelColor) : null;
     this.layers = [];
     let ie = 0, io = 0, lastZ = 0, layerH = 0.2;
     for (let i = 0; i < n; i++) {
@@ -342,7 +343,7 @@ export class Viewer {
         ie++;
       } else {
         for (let k = 0; k < 6; k++) op[io * 6 + k] = segments[b + k];
-        const c = OTHER_COLORS[t] || OTHER_COLORS.travel;
+        const c = (t === 'travel' && travelCol) || OTHER_COLORS[t] || OTHER_COLORS.travel;
         for (let k = 0; k < 2; k++) { oc[io * 6 + k * 3] = c.r; oc[io * 6 + k * 3 + 1] = c.g; oc[io * 6 + k * 3 + 2] = c.b; }
         io++;
       }

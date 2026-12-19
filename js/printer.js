@@ -290,7 +290,7 @@ export class VirtualPrinter {
       if (!segType) segType = de > 1e-9 ? 'extrude' : 'travel';
       const filArea = Math.PI * (s.filament / 2) ** 2;
       const width = de > 0 ? (de * filArea / xyz) / 0.2 : 0;
-      this.addSeg(start, end, segType, { speed: vmax, width, dt: t, fil: this.filamentUsed + Math.max(0, de) });
+      this.addSeg(start, end, segType, { speed: vmax, width, dt: t, fil: this.filamentUsed + Math.max(0, de), accel, scv: this.scv, de });
     }
     if (de > 0) this.filamentUsed += de;
     this.pos = end.slice();
