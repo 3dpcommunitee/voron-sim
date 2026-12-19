@@ -1143,7 +1143,7 @@ setInterval(() => {
 }, 500);
 
 // ================================================================ Orca-style Home and Project pages (js/orca/pages.js)
-var pages = null;
+var pages; // set in initOrcaShell (that runs before this line)
 function initOrcaShell() {
   try {
     pages = initHomeProject({ getFiles: () => files, preview, getPrep: () => prep, printFile, removeFile, showPage, addFile });

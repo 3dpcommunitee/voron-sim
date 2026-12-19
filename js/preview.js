@@ -242,18 +242,19 @@ export function initPreview({ makePrinter, onPrint, fmtTime, getConfig }) {
 
   function buildMarkers() {
     const v = ensureViewer();
-    if (markers) { v.scene.remove(markers); markers.geometry.dispose(); markers = null; }
+    if (markers) { v.scene.remove(markers); markers.geometry.dispose(); markers.material.dispose(); markers = null; }
     if (!job?.optPts) return;
     const all = [];
     for (const k of ['retract', 'unretract', 'wipe', 'seam']) if (opts[k]) for (const m of job.optPts[k]) all.push({ ...m, c: OPT[k].color });
     if (!all.length) return;
     all.sort((a, b) => a.seg - b.seg);
-    const pos = new Float32Array(all.length * 3), col = new Float32Array(all.length * 3), c = new THREE.Color();
-    all.forEach((m, j) => { pos.set([m.p[0], m.p[1], m.p[2] + 0.05], j * 3); c.setHex(m.c); col.set([c.r, c.g, c.b], j * 3); });
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    markers = new THREE.Points(g, new THREE.PointsMaterial({ size: 5, sizeAttenuation: false, vertexColors: true }));
+    // small boxes (the three.js bundle has no Points): one instance per mark
+    const size = (job.printer.s.nozzle || 0.4) * 1.6;
+    markers = new THREE.InstancedMesh(new THREE.BoxGeometry(size, size, size), new THREE.MeshBasicMaterial(), all.length);
+    const m4 = new THREE.Matrix4(), c = new THREE.Color();
+    all.forEach((m, j) => { m4.makeTranslation(m.p[0], m.p[1], m.p[2] + 0.1); markers.setMatrixAt(j, m4); c.setHex(m.c); markers.setColorAt(j, c); });
+    markers.instanceMatrix.needsUpdate = true;
+    if (markers.instanceColor) markers.instanceColor.needsUpdate = true;
     markers.userData.segs = Int32Array.from(all, (m) => m.seg);
     v.scene.add(markers);
   }
@@ -262,7 +263,7 @@ export function initPreview({ makePrinter, onPrint, fmtTime, getConfig }) {
     const segs = markers.userData.segs, k = viewer.k ?? viewer.n;
     let lo = 0, hi = segs.length;
     while (lo < hi) { const mid = (lo + hi) >> 1; if (segs[mid] <= k) lo = mid + 1; else hi = mid; }
-    markers.geometry.setDrawRange(0, lo);
+    markers.count = lo;
     markers.material.clippingPlanes = viewer.zClip !== null && viewer.zClip !== undefined ? [viewer.clipPlane] : null;
   }
 
