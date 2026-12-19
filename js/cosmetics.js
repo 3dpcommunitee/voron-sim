@@ -3,9 +3,15 @@
 // so the simulator (same site) uses them too. A share link keeps the colors in the URL hash.
 import * as THREE from '../vendor/three.bundle.min.js';
 import { Viewer } from './viewer.js';
+import { openPicker, closePicker, pickerOpenFor, isHex } from './color-picker.js';
 import { COSMETIC_PARTS, SB_PIECES, COSMETIC_PRESETS, COSMETIC_DEFAULT, COSMETIC_PRINTERS, setCosmetics, loadStillPrinter } from './printer-model.js';
 
 const KEY = 'voronsim.cosmetics';
+// Default 1 / 2 / 3: three shared colors. A part (or toolhead piece) with "1", "2" or "3" ticked
+// takes that default color; change the default and all its parts change. Kept in the same
+// object: colors.def1..def3 and colors.link = { partKey: 1|2|3 }.
+const DEFS = [1, 2, 3];
+const DEF_HELP = { 1: 'Main color', 2: 'Accent color', 3: 'Third color' };
 const $ = (id) => document.getElementById(id);
 
 function fromHash() {
@@ -14,7 +20,14 @@ function fromHash() {
   for (const [k] of COSMETIC_PARTS) { const v = h.get(k); if (v && /^[0-9a-f]{6}$/i.test(v)) c[k] = '#' + v.toLowerCase(); }
   for (const [id] of SB_PIECES) { const v = h.get('sb_' + id); if (v && /^[0-9a-f]{6}$/i.test(v)) c['sb_' + id] = '#' + v.toLowerCase(); }
   if (h.get('split') === '1') c.thSplit = true;
-  return Object.keys(c).length ? c : null;
+  for (const n of DEFS) { const v = h.get('d' + n); if (v && /^[0-9a-f]{6}$/i.test(v)) c['def' + n] = '#' + v.toLowerCase(); }
+  const lk = h.get('links');
+  if (lk) { c.link = {}; for (const pair of lk.split(',')) { const [k, n] = pair.split(':'); if (k && DEFS.includes(+n)) c.link[k] = +n; } }
+  if (!Object.keys(c).length) return null;
+  // an older share link (no defaults in it): the defaults come from its colors, nothing linked
+  if (!lk) c.link = {};
+  if (!c.def1 && c.primary) { c.def1 = c.primary; c.def2 = c.accent || c.primary; c.def3 = c.frame || c.def2; }
+  return c;
 }
 function load() {
   let saved = {};
@@ -22,6 +35,21 @@ function load() {
   return { ...COSMETIC_DEFAULT, ...saved, ...(fromHash() || {}) };
 }
 let colors = load();
+// first time with defaults: Default 1 = primary, 2 = accent, 3 = frame color, and the
+// printed parts / toolhead with the same color are linked (frame is not linked).
+function initDefaults(c) {
+  if (isHex(c.def1) && c.link && typeof c.link === 'object') return c;
+  c.def1 = c.def1 || c.primary; c.def2 = c.def2 || c.accent; c.def3 = c.def3 || c.frame;
+  c.link = {};
+  for (const k of ['primary', 'thMain']) if (c[k] === c.def1) c.link[k] = 1;
+  for (const k of ['accent', 'thAccent']) if (c[k] === c.def2) c.link[k] = 2;
+  return c;
+}
+// every linked part takes the color of its default
+function resolveLinks() {
+  for (const [k, n] of Object.entries(colors.link || {})) if (isHex(colors['def' + n])) colors[k] = colors['def' + n];
+}
+colors = initDefaults(colors); resolveLinks();
 
 const viewer = new Viewer($('view'));
 viewer.grid && (viewer.grid.visible = false);
@@ -54,45 +82,86 @@ function save() {
 }
 function apply() { setCosmetics(colors); viewer.render(); save(); }
 
-const pickers = {};
-for (const [k, label, help] of COSMETIC_PARTS) {
-  const row = document.createElement('label'); row.className = 'part';
-  const inp = document.createElement('input'); inp.type = 'color'; inp.value = colors[k];
-  const b = document.createElement('b'); b.textContent = label;
-  const code = document.createElement('code'); code.textContent = colors[k];
-  b.append(code);
-  const sm = document.createElement('small'); sm.textContent = help;
-  inp.addEventListener('input', () => { colors[k] = inp.value; code.textContent = inp.value; apply(); });
-  row.append(inp, b, sm);
-  $('c-parts').append(row);
-  pickers[k] = { inp, code };
-}
-// Split toolhead: one color picker for each printed piece of the Stealthburner and Clockwork.
-// Off: the pieces go back to the toolhead main / accent colors (the piece colors are kept for next time).
-const sbPickers = {};
-const sbBase = (d) => colors[d === 'accent' ? 'thAccent' : 'thMain'];
-for (const [id, label, d] of SB_PIECES) {
-  const k = 'sb_' + id;
-  const row = document.createElement('label'); row.className = 'part';
-  const inp = document.createElement('input'); inp.type = 'color';
+// One color row: swatch button (opens the picker), name, hex, help text, and Default 1/2/3 toggles.
+const rows = {}; // key -> { sw, code, links: [btn1, btn2, btn3], label }
+function makeRow(parent, k, label, help, withLinks = true) {
+  const row = document.createElement('div'); row.className = 'part';
+  const sw = document.createElement('button'); sw.className = 'sw'; sw.type = 'button';
+  sw.title = 'Change color: ' + label; sw.setAttribute('aria-label', 'Color of ' + label);
   const b = document.createElement('b'); b.textContent = label;
   const code = document.createElement('code');
   b.append(code);
-  const sm = document.createElement('small'); sm.textContent = d === 'accent' ? 'Starts as the toolhead accent color' : 'Starts as the toolhead main color';
-  inp.addEventListener('input', () => { colors[k] = inp.value; code.textContent = inp.value; apply(); });
-  row.append(inp, b, sm);
-  $('c-sb-parts').append(row);
-  sbPickers[id] = { inp, code, d };
+  const sm = document.createElement('small'); sm.textContent = help;
+  row.append(sw, b, sm);
+  const r = { sw, code, label, links: [] };
+  if (withLinks) {
+    const lk = document.createElement('div'); lk.className = 'links';
+    const t = document.createElement('span'); t.textContent = 'Default:'; lk.append(t);
+    for (const n of DEFS) {
+      const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = n;
+      btn.title = `Use Default ${n} for this part (click again to stop)`;
+      btn.addEventListener('click', () => {
+        colors.link = colors.link || {};
+        if (colors.link[k] === n) delete colors.link[k]; else colors.link[k] = n;
+        resolveLinks(); showAll(); apply();
+      });
+      lk.append(btn); r.links.push(btn);
+    }
+    row.append(lk);
+  }
+  sw.addEventListener('click', () => {
+    if (pickerOpenFor(sw)) { closePicker(); return; }
+    openPicker(sw, label, colors[k], (hex) => setColor(k, hex));
+  });
+  parent.append(row);
+  rows[k] = r;
+  return r;
+}
+// a new color for a part, a piece or a default
+function setColor(k, hex) {
+  if (colors[k] === hex) return;
+  const n = colors.link && colors.link[k];
+  if (n) { delete colors.link[k]; toast(`${rows[k].label}: no longer uses Default ${n}`); }
+  colors[k] = hex;
+  if (/^def\d$/.test(k)) resolveLinks();
+  showAll(); apply();
+}
+function showRow(k) {
+  const r = rows[k]; if (!r) return;
+  const v = colors[k] || '#808080', n = colors.link && colors.link[k];
+  r.sw.style.background = v; r.code.textContent = v;
+  r.sw.textContent = n ? String(n) : '';
+  r.sw.classList.toggle('linked', !!n);
+  r.links.forEach((btn, i) => { btn.classList.toggle('on', n === i + 1); btn.style.setProperty('--dc', colors['def' + (i + 1)]); btn.setAttribute('aria-pressed', n === i + 1); });
+}
+function showAll() { for (const k of Object.keys(rows)) showRow(k); }
+
+// an old cached cosmetics.html (no Default box) with this new script: make the box here
+if (!$('c-defs')) {
+  const sec = document.createElement('div'); sec.className = 'sec'; sec.textContent = 'Default colors';
+  const box = document.createElement('div'); box.id = 'c-defs';
+  const at = $('c-glass').closest('label'); at.before(sec, box);
+}
+for (const n of DEFS) makeRow($('c-defs'), 'def' + n, 'Default ' + n, DEF_HELP[n] + ': all parts with "' + n + '" ticked use it', false);
+for (const [k, label, help] of COSMETIC_PARTS) makeRow($('c-parts'), k, label, help);
+// Split toolhead: one color for each printed piece of the Stealthburner and Clockwork.
+// Off: the pieces go back to the toolhead main / accent colors (the piece colors are kept for next time).
+const sbPieces = {};
+const sbBase = (d) => colors[d === 'accent' ? 'thAccent' : 'thMain'];
+for (const [id, label, d] of SB_PIECES) {
+  makeRow($('c-sb-parts'), 'sb_' + id, label, d === 'accent' ? 'Starts as the toolhead accent color' : 'Starts as the toolhead main color');
+  sbPieces[id] = d;
 }
 function showSplit() {
   $('c-split').checked = !!colors.thSplit;
   $('c-sb-parts').hidden = !colors.thSplit;
-  for (const [id, p] of Object.entries(sbPickers)) { const v = colors['sb_' + id] || sbBase(p.d); p.inp.value = v; p.code.textContent = v; }
+  for (const [id, d] of Object.entries(sbPieces)) if (!colors['sb_' + id]) colors['sb_' + id] = sbBase(d);
+  showAll();
 }
 $('c-split').addEventListener('change', () => {
   colors.thSplit = $('c-split').checked;
   // first time on: every piece starts at its main / accent color
-  if (colors.thSplit) for (const [id, p] of Object.entries(sbPickers)) if (!colors['sb_' + id]) colors['sb_' + id] = sbBase(p.d);
+  if (colors.thSplit) for (const [id, d] of Object.entries(sbPieces)) if (!colors['sb_' + id]) colors['sb_' + id] = sbBase(d);
   showSplit(); apply();
 });
 // on the still printers (Trident, V0) the toolhead is one model: split works on the Voron 2.4 only
@@ -100,11 +169,12 @@ const isV24 = (id) => !!(COSMETIC_PRINTERS[id] && COSMETIC_PRINTERS[id].size);
 const splitAvail = (id) => { $('c-split-row').hidden = !isV24(id); $('c-sb-parts').hidden = !isV24(id) || !colors.thSplit; };
 showSplit();
 function setAll(c) {
-  const split = colors.thSplit;
-  colors = { ...COSMETIC_DEFAULT, ...c, thSplit: split };
-  for (const [k, p] of Object.entries(pickers)) { p.inp.value = colors[k]; p.code.textContent = colors[k]; }
-  // a preset or the default: the pieces follow the new main / accent colors
-  for (const [id, p] of Object.entries(sbPickers)) colors['sb_' + id] = sbBase(p.d);
+  const { thSplit, link, def3 } = colors;
+  // a preset or the Voron default: Default 1 / 2 take its primary / accent color; links stay
+  colors = { ...COSMETIC_DEFAULT, ...c, thSplit, link, def1: c.primary, def2: c.accent, def3 };
+  // the pieces follow the new main / accent colors
+  for (const [id, d] of Object.entries(sbPieces)) colors['sb_' + id] = sbBase(d);
+  resolveLinks();
   showSplit();
   apply();
 }
@@ -119,6 +189,9 @@ function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add(
 $('c-share').addEventListener('click', async () => {
   const h = new URLSearchParams();
   for (const [k] of COSMETIC_PARTS) h.set(k, colors[k].slice(1));
+  for (const n of DEFS) h.set('d' + n, colors['def' + n].slice(1));
+  const lk = Object.entries(colors.link || {}).map(([k, n]) => k + ':' + n).join(',');
+  if (lk) h.set('links', lk);
   if (colors.thSplit) { h.set('split', '1'); for (const [id] of SB_PIECES) if (colors['sb_' + id]) h.set('sb_' + id, colors['sb_' + id].slice(1)); }
   h.set('printer', $('c-printer').value);
   let base = location.href.split('#')[0];
