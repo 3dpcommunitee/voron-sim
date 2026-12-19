@@ -240,6 +240,45 @@ test('board swap: Leviathan and Spider pins, driver type, and back', () => {
   assert.ok(back.includes('[tmc2209 stepper_x]\nuart_pin: PC4'));
 });
 
+const { setAddons } = await import('../js/addon-geom.js');
+test('add-ons: StealthChanger tool change goes through the dock path and back', () => {
+  setAddons({ sc: 5 });
+  const p = newPrinter();
+  assert.throws(() => p.runScript('T1'), /home all axes/);
+  p.runScript('G28\nG1 X100 Y100 Z20 F6000');
+  assert.equal(p.ad.tool, 0);
+  p.runScript('T2');
+  assert.equal(p.ad.tool, 2);
+  assert.deepEqual(p.pos.slice(0, 3).map(Math.round), [100, 100, 20]);
+  // states: T0 on, none (T0 in dock), T2 on
+  assert.deepEqual(p.adLog.map((a) => a.ad.tool), [0, null, 2]);
+  // the tool was dropped at dock 0 (X 23) and taken at dock 2 (X 175), dock Z 302.9
+  const ends = []; for (let k = 0; k < p.segInfo.length; k++) ends.push(p.segments.slice(k * 6 + 3, k * 6 + 6).map((v) => Math.round(v * 10) / 10));
+  assert.ok(ends.some((e) => e[0] === 23 && e[1] === 12.9 && e[2] === 302.9));
+  assert.ok(ends.some((e) => e[0] === 175 && e[1] === 12.9 && e[2] === 302.9));
+  assert.throws(() => p.runScript('T7'), /does not exist/);
+  p.runScript('SELECT_TOOL T=0'); assert.equal(p.ad.tool, 0);
+  setAddons({});
+  const q = newPrinter();
+  q.runScript('G28\nT0'); // T0 alone is a no-op without add-ons
+  assert.throws(() => q.runScript('T1'), /Unknown command/);
+});
+test('add-ons: Box Turtle lane change with FilamATrix cut', () => {
+  setAddons({ bt: true, fx: true });
+  const p = newPrinter();
+  p.runScript('G28\nG1 X100 Y100 Z20 F6000\nT1');
+  assert.equal(p.ad.loaded, 1);
+  assert.deepEqual(p.ad.lanes, ['ready', 'loaded', 'ready', 'ready']);
+  const n0 = p.segInfo.length;
+  p.runScript('CHANGE_TOOL LANE=lane3');
+  assert.equal(p.ad.loaded, 2);
+  // the cut pushed the arm on the depressor: nozzle at X 22 (30 - 8), Y = 340
+  let cut = 0; for (let k = n0; k < p.segInfo.length; k++) if (Math.abs(p.segments[k * 6 + 3] - 22) < 0.01 && Math.abs(p.segments[k * 6 + 4] - 340) < 0.01) cut++;
+  assert.equal(cut, 2);
+  assert.ok(p.adLog.some((a) => a.ad.lanes && a.ad.lanes[1] === 'loading' && a.ad.loaded === 1));
+  setAddons({});
+});
+
 // Real Klipper (Pyodide, WebAssembly) in Node. Skip with NO_KLIPPER=1.
 if (!process.env.NO_KLIPPER) {
   try {

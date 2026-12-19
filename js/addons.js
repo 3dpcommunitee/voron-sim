@@ -8,6 +8,7 @@
 // Units mm, Z up, printer coordinates (nozzle tip of the toolhead = toolhead group origin).
 import * as THREE from '../vendor/three.bundle.min.js';
 import { loadVsm } from './model-loader.js';
+import { maxTools, dockPos as dockXYZ, CUT_X, CUT_PUSH, cutY, AFC_LED } from './addon-geom.js';
 
 const MODEL_URL = new URL('../models/', import.meta.url).href;
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, metalness: 0.05, roughness: 0.55, ...o });
@@ -69,9 +70,7 @@ export function setLaneLed(lane, color) {
   const v = color || ledColor; m.color.set(v); m.emissive.set(v);
 }
 
-// How many StealthChanger tools fit on the front of a Voron 2.4 (StealthChanger wiki, Docks.md:
-// a Stealthburner needs 76 mm, the gantry needs 20 mm each side; the front extrusion is X + 120).
-export const maxTools = (X) => Math.max(2, Math.min(6, Math.floor((X + 120 - 40) / 76)));
+export { maxTools };
 
 // The KNOMI round LCD picture (240 x 240): tool number, temperature, a ring in the tool color
 export function drawKnomi(ctx, o) {
@@ -187,7 +186,11 @@ export class AddOns {
   // replaced by the StealthChanger shuttle (stays on the X carriage) and the backplate (on each tool).
   async showStealthChanger(n) {
     const m = this.model;
+    for (const t of this.tools) if (t.parent) t.parent.remove(t); // a tool can be on the shuttle
     if (!n) {
+      this.tools = []; this.knomi = []; this.activeTool = 0;
+      if (m.sbGroup) for (const c of m.sbGroup.children) c.visible = !(c.userData.part === 'p:cwbody' && this.fxOn);
+      if (this.fxGroup) this.fxGroup.visible = !!this.fxOn;
       if (this.dockGroup) this.dockGroup.visible = false;
       if (this.shuttle) this.shuttle.visible = false;
       if (this.bp0) this.bp0.visible = false;
@@ -223,7 +226,7 @@ export class AddOns {
         const disc = new THREE.Mesh(new THREE.CircleGeometry(16.2, 48), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
         disc.rotation.x = Math.PI / 2; disc.position.set(-0.3, -51.6, 121.5);
         dk.add(disc);
-        const on = i === this.activeTool; // the active tool is on the shuttle, its dock is empty
+        const on = i === (this.activeTool ?? 0); // the active tool is on the shuttle, its dock is empty
         const k = { ctx, tex, state: { title: 'T' + i, sub: on ? 'Active' : 'Docked', color: on ? '#2a9df4' : '#22ff66' } };
         this.knomi.push(k); this.drawKnomi(i);
       }
@@ -232,18 +235,60 @@ export class AddOns {
       // the tool in its dock (tool 0 starts on the shuttle)
       const tool = this.makeTool(i, bp);
       tool.position.copy(this.dockPos(i, n));
-      tool.visible = i !== this.activeTool;
       g.add(tool);
       this.tools.push(tool);
     }
     m.root.add(g);
     this.nTools = n;
+    this.showActive(Math.min(this.activeTool ?? 0, n - 1));
+  }
+
+  // ---------------------------------------------------------------- simulation
+  // ad = the simulator add-on state (js/printer.js): { tool, lanes: [state x4], loaded }
+  setSim(ad) {
+    this.simAd = ad;
+    if (this.nTools && ad.tool !== undefined) this.showActive(ad.tool === null ? null : Math.min(ad.tool, this.nTools - 1));
+    for (let i = 0; i < 4; i++) {
+      const st = ad.lanes && ad.lanes[i];
+      setLaneLed(i, !st || st === 'ready' ? null : AFC_LED[st]);
+    }
+    this.model.onChange && this.model.onChange();
+  }
+
+  // k = tool on the shuttle (null = none). T0 on the shuttle is the normal toolhead model.
+  showActive(k) {
+    const m = this.model;
+    if (!this.tools.length) return;
+    this.activeTool = k;
+    if (m.sbGroup) for (const c of m.sbGroup.children) {
+      const part = c.userData.part;
+      c.visible = k === 0 ? part !== 'p:xcarriage' && !(part === 'p:cwbody' && this.fxOn) : part === 'steel';
+    }
+    if (this.bp0) this.bp0.visible = k === 0;
+    if (this.fxGroup) this.fxGroup.visible = k === 0 && !!this.fxOn;
+    this.tools.forEach((t, i) => {
+      if (i === k) {
+        if (k === 0) { t.visible = false; return; }
+        m.toolhead.add(t); t.position.set(0, 0, 0); t.visible = true;
+      } else {
+        this.dockGroup.add(t); t.position.copy(this.dockPos(i)); t.visible = true;
+      }
+    });
+    this.knomi.forEach((_, i) => this.drawKnomi(i, i === k ? { sub: 'Active', color: '#2a9df4' } : { sub: 'Docked', color: '#22ff66' }));
+  }
+
+  // toolhead moved: the FilamATrix arm is pushed in when it touches the depressor screw
+  update(x, y) {
+    if (!this.fxArm || !this.fxOn) return;
+    const Y = this.model.size[1];
+    const press = Math.abs(y - cutY(Y)) < 12 ? Math.max(0, Math.min(CUT_PUSH, CUT_X - x)) : 0;
+    this.fxArm.position.x = press;
   }
 
   // nozzle tip of a docked tool (dock origin): dock top bar on the front top extrusion
   dockPos(i, n = this.nTools) {
-    const { X, frontY, zTop } = this.dims;
-    return new THREE.Vector3(X / 2 + (i - (n - 1) / 2) * 76, frontY + 42.9, zTop - 169);
+    const [X, , Z] = this.model.size;
+    return new THREE.Vector3(...dockXYZ(i, n, X, Z));
   }
 
   makeTool(i, bp) {
@@ -282,7 +327,8 @@ export class AddOns {
     if (!on) {
       if (this.fxGroup) this.fxGroup.visible = false;
       if (this.depGroup) this.depGroup.visible = false;
-      this.setPiece('cwbody', true);
+      this.fxOn = false;
+      this.setPiece('cwbody', this.activeTool === 0 || !this.tools.length);
       return;
     }
     const [fx, dep] = await Promise.all([this.load('filamatrix'), this.load('fx_depressor')]);
@@ -303,9 +349,9 @@ export class AddOns {
     // depressor: on the left gantry extrusion, screw tip at X = -10 (the cutting arm touches it
     // with the toolhead near X 30), near the rear (Y max - 10), at the height of the arm top
     const { Y } = this.dims;
-    this.depGroup.position.set(-10, Y - 10, 37);
-    this.cutX = 30; this.cutY = Y - 10;
-    this.fxGroup.visible = true; this.depGroup.visible = true;
+    this.depGroup.position.set(CUT_X - 40, cutY(Y), 37);
+    this.fxOn = true;
+    this.fxGroup.visible = this.activeTool === 0 || !this.tools.length; this.depGroup.visible = true;
     this.setPiece('cwbody', false);
   }
 

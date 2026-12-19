@@ -4,6 +4,7 @@ import { BOARDS, swapBoard, detectBoard } from './boards.js';
 import { checkConfig, printerSettings } from './config.js';
 import { PRINTERS, v24SizeOf, setV24Size } from './sizes.js';
 import { VirtualPrinter, GcodeError } from './printer.js';
+import { setAddons } from './addon-geom.js';
 import { makeTestCube, LESSONS } from './sample-gcode.js';
 import { Viewer, CAM_PLACES, CAM_DEFAULT, CAM_LIMITS, saveCamOpts } from './viewer.js';
 import { COMMANDS, resolveAlias, macroLabel } from './commands.js';
@@ -487,6 +488,8 @@ function applyCosmetics() {
   let c = null;
   try { c = JSON.parse(localStorage.getItem('voronsim.cosmetics') || 'null'); } catch { c = null; }
   if (c && viewer) viewer.model.setCosmetics(c);
+  setAddons(c || {});
+  if (printer) { printer.syncAddons(); syncView(); }
 }
 window.addEventListener('storage', (e) => { if (e.key === 'voronsim.cosmetics') applyCosmetics(); });
 // Chamber camera for the Mainsail webcam (camera.html in an iframe asks for it)
@@ -517,7 +520,7 @@ function syncView() {
   if (!printer) { viewer.setPath([], []); return; }
   viewer.pause();
   const features = printJob && printJob.lineFeats ? segmentFeatures(printer.segInfo, printJob.lineFeats) : null;
-  viewer.setPath(printer.segments, printer.segInfo, { width: printer.s.nozzle * 1.125, features });
+  viewer.setPath(printer.segments, printer.segInfo, { width: printer.s.nozzle * 1.125, features, adLog: printer.adLog });
   viewer.totalTime = Math.max(viewer.totalTime, printer.time);
   viewer.showTime(Math.min(t, viewer.totalTime));
   if (playing) viewer.play(false);
@@ -1020,6 +1023,7 @@ function cancelPrint() {
   printer.segments.length = k * 6;
   printer.segInfo.length = k;
   printer.history = printer.history.filter((h) => h.t <= t);
+  if (printer.adLog) { printer.adLog = printer.adLog.filter((a) => a.t <= t); printer.ad = printer.adLog[printer.adLog.length - 1].ad; }
   printer.time = t;
   printer.pos = [pos[0], pos[1], pos[2], printer.pos[3]];
   printer.heaters.extruder.cur = st.e; printer.heaters.extruder.target = 0;

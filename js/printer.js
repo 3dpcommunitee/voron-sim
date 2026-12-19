@@ -3,12 +3,17 @@
 // time is an estimate, heaters use a simple model, probes give made-up values.
 
 import { compileTemplate, renderTemplate, parseLiteral, TemplateError } from './template.js';
+import { getAddons as getAddonsRaw, maxTools, dockPos, SC_PATH, SC_IN_DOCK, CUT_X, CUT_PUSH, cutY } from './addon-geom.js';
 
 export class GcodeError extends Error {}
 
 const AMBIENT = 25;
 
 function f3(n) { return n.toFixed(3); }
+
+// the add-ons, with no more tools than fit on this printer
+let printerX = 350;
+const getAddons = () => { const a = getAddonsRaw(); const n = Math.min(a.sc, maxTools(printerX)); return { ...a, sc: n >= 2 ? n : 0 }; };
 
 export class VirtualPrinter {
   constructor(settings, opts = {}) {
@@ -60,6 +65,29 @@ export class VirtualPrinter {
     this.depth = 0;
     this.currentLine = 0;
     this.lastLayerZ = null;
+    printerX = this.s.max[0];
+    // add-ons (Cosmetics page): active StealthChanger tool, Box Turtle lanes. Each change is kept
+    // with its time in adLog, so the 3D playback shows the docks and lane LEDs at the right time.
+    const A = getAddons();
+    this.ad = { tool: A.sc ? 0 : null, lanes: A.bt ? ['ready', 'ready', 'ready', 'ready'] : null, loaded: null };
+    this.adLog = [{ t: 0, ad: this.ad }];
+  }
+
+  // the add-ons were changed on the Cosmetics page: new start state when it does not fit
+  syncAddons() {
+    printerX = this.s.max[0];
+    const A = getAddons();
+    // no tool on the shuttle is only right after a tool was dropped (not at the start)
+    const toolOk = A.sc ? (this.ad.tool === null ? this.adLog.length > 1 : this.ad.tool < A.sc) : this.ad.tool === null;
+    const lanesOk = A.bt ? !!this.ad.lanes : !this.ad.lanes;
+    if (toolOk && lanesOk) return;
+    this.setAd({ tool: A.sc ? (toolOk ? this.ad.tool : 0) : null, lanes: A.bt ? (this.ad.lanes || ['ready', 'ready', 'ready', 'ready']) : null, loaded: A.bt ? this.ad.loaded : null });
+  }
+
+  setAd(patch) {
+    this.ad = { ...this.ad, ...patch };
+    this.adLog.push({ t: this.time, ad: this.ad });
+    this.onChange();
   }
 
   // ------------------------------------------------------------ helpers
@@ -152,6 +180,13 @@ export class VirtualPrinter {
     if (this.s.macros.has(cmd)) return this.runMacro(cmd, line, rest);
 
     const params = trad ? parseTradParams(trad[3]) : parseExtParams(rest);
+    // T0, T1 ...: StealthChanger tool change, or Box Turtle lane change (AFC maps T0-T3 to lanes)
+    const tn = /^T(\d+)$/.exec(cmd), A = getAddons();
+    if (tn && (A.sc || A.bt)) {
+      if (A.sc) this.selectTool(+tn[1]); else this.changeLane(+tn[1]);
+      this.onChange();
+      return;
+    }
     const fn = this.commands[cmd];
     if (!fn) throw new GcodeError(`Unknown command:"${cmd}"`);
     fn.call(this, params, line, rest);
@@ -236,6 +271,109 @@ export class VirtualPrinter {
     for (const [n, v] of this.macroVars) p[`gcode_macro ${n}`] = v;
     for (const [n, v] of this.macroVars) p[`gcode_macro ${n.toLowerCase()}`] = v;
     return p;
+  }
+
+  // ------------------------------------------------------------ add-ons
+  // A travel move made by a macro (tool change, cut): checked like G1, at speed v (mm/s)
+  addonMove(x, y, z, v) {
+    const end = [x, y, z, this.pos[3]];
+    this.checkMove(end);
+    this.move(end, Math.min(v, this.maxVelocity), 'travel');
+  }
+
+  needHomed(what) {
+    if (!this.homed.every(Boolean)) throw new GcodeError(`${what}: home all axes first (G28)`);
+  }
+
+  // StealthChanger tool change (like klipper-toolchanger SELECT_TOOL with the StealthChanger
+  // dock path): drop the active tool in its dock, take the new one, go back to the start point.
+  selectTool(n) {
+    const A = getAddons();
+    if (!A.sc) throw new GcodeError('Unknown command:"SELECT_TOOL"');
+    if (!(n >= 0 && n < A.sc)) throw new GcodeError(`Tool T${n} does not exist (this printer has ${A.sc} tools: T0-T${A.sc - 1})`);
+    if (this.ad.tool === n) { this.log(`// T${n} is already on the shuttle`, 'info'); return; }
+    this.needHomed('Tool change');
+    const [X, Y, Z] = this.s.max;
+    const v = 300, slow = 25;
+    const start = this.pos.slice(0, 3);
+    const d0 = dockPos(0, A.sc, X, Z);
+    const safeY = Math.min(Y, d0[1] + 60);
+    let [x, , z] = start;
+    // away from the docks first: back to the safe Y, then the dock height
+    this.addonMove(x, safeY, z, v);
+    const a = this.ad.tool;
+    if (a !== null && a !== undefined) {
+      const d = dockPos(a, A.sc, X, Z);
+      this.addonMove(x, safeY, d[2] + SC_PATH[0].z, v);
+      this.addonMove(d[0], safeY, d[2] + SC_PATH[0].z, v);
+      SC_PATH.forEach((p, i) => {
+        this.addonMove(d[0], d[1] + p.y, d[2] + p.z, p.f ? slow * p.f : slow);
+        if (i === SC_IN_DOCK) { this.setAd({ tool: null }); this.log(`// T${a} is in its dock`, 'info'); }
+      });
+      x = d[0]; z = d[2] + SC_PATH[SC_PATH.length - 1].z;
+    } else {
+      z = dockPos(n, A.sc, X, Z)[2] + SC_PATH[SC_PATH.length - 1].z;
+      this.addonMove(x, safeY, z, v);
+    }
+    const d = dockPos(n, A.sc, X, Z);
+    const last = SC_PATH[SC_PATH.length - 1];
+    this.addonMove(x, d[1] + last.y, z, v);
+    this.addonMove(d[0], d[1] + last.y, d[2] + last.z, v);
+    for (let i = SC_PATH.length - 2; i >= 0; i--) {
+      const p = SC_PATH[i];
+      this.addonMove(d[0], d[1] + p.y, d[2] + p.z, slow);
+      if (i === SC_IN_DOCK) { this.setAd({ tool: n }); }
+    }
+    this.addonMove(d[0], safeY, d[2] + SC_PATH[0].z, v);
+    // back to the start point (height first when it is below the docks)
+    this.addonMove(start[0], safeY, d[2] + SC_PATH[0].z, v);
+    this.addonMove(start[0], safeY, start[2], v);
+    this.addonMove(start[0], start[1], start[2], v);
+    this.log(`// T${n} selected`, 'info');
+  }
+
+  // Box Turtle lane change (AFC: CHANGE_TOOL / T0-T3): cut and unload the loaded lane, load the new one
+  changeLane(n) {
+    const A = getAddons();
+    if (!A.bt) throw new GcodeError('Unknown command:"CHANGE_TOOL"');
+    if (!(n >= 0 && n < 4)) throw new GcodeError(`AFC: lane${n + 1} does not exist (Box Turtle has lane1-lane4)`);
+    if (this.ad.loaded === n) { this.log(`// AFC: lane${n + 1} is already loaded`, 'info'); return; }
+    if (this.ad.loaded !== null) this.unloadLane();
+    const lanes = this.ad.lanes.slice(); lanes[n] = 'loading';
+    this.setAd({ lanes });
+    this.log(`// AFC: loading lane${n + 1}`, 'info');
+    this.advanceTime(18);
+    const l2 = this.ad.lanes.slice(); l2[n] = 'loaded';
+    this.setAd({ lanes: l2, loaded: n });
+    this.log(`// AFC: lane${n + 1} loaded to the toolhead`, 'info');
+  }
+
+  unloadLane() {
+    const n = this.ad.loaded;
+    if (n === null) { this.log('// AFC: no lane is loaded', 'info'); return; }
+    this.cut();
+    const lanes = this.ad.lanes.slice(); lanes[n] = 'loading';
+    this.setAd({ lanes });
+    this.log(`// AFC: unloading lane${n + 1}`, 'info');
+    this.advanceTime(14);
+    const l2 = this.ad.lanes.slice(); l2[n] = 'ready';
+    this.setAd({ lanes: l2, loaded: null });
+  }
+
+  // FilamATrix cut (AFC_CUT): the cutting arm is pushed on the depressor pin two times
+  cut() {
+    const A = getAddons();
+    if (!A.fx) { this.log('// AFC: no cutter (FilamATrix off on the Cosmetics page): tip forming only', 'info'); this.advanceTime(6); return; }
+    this.needHomed('AFC_CUT');
+    const Y = this.s.max[1];
+    const start = this.pos.slice(0, 3), y = cutY(Y), v = 300;
+    this.addonMove(CUT_X + 15, y, start[2], v);
+    for (let i = 0; i < 2; i++) {
+      this.addonMove(CUT_X - CUT_PUSH, y, start[2], 20);
+      this.addonMove(CUT_X + 15, y, start[2], 40);
+    }
+    this.log('// AFC: filament cut', 'info');
+    this.addonMove(start[0], start[1], start[2], v);
   }
 
   // ------------------------------------------------------------ motion
@@ -557,6 +695,24 @@ VirtualPrinter.prototype.commands = {
   M220(p) { this.speedFactor = num(p.S || 100, 'S') / 100; },
   M221(p) { this.extrudeFactor = num(p.S || 100, 'S') / 100; },
   T0() {},
+  SELECT_TOOL(p) {
+    if (p.T === undefined) throw new GcodeError('SELECT_TOOL needs T=<tool number>');
+    this.selectTool(parseInt(p.T, 10));
+  },
+  CHANGE_TOOL(p) {
+    const m = /^lane(\d+)$/i.exec(p.LANE || '');
+    if (!getAddons().bt) throw new GcodeError('Unknown command:"CHANGE_TOOL"');
+    if (!m) throw new GcodeError('CHANGE_TOOL needs LANE=lane1 .. lane4');
+    this.changeLane(parseInt(m[1], 10) - 1);
+  },
+  TOOL_UNLOAD() {
+    if (!getAddons().bt) throw new GcodeError('Unknown command:"TOOL_UNLOAD"');
+    this.unloadLane();
+  },
+  AFC_CUT() {
+    if (!getAddons().bt && !getAddons().fx) throw new GcodeError('Unknown command:"AFC_CUT"');
+    this.cut();
+  },
   SET_HEATER_TEMPERATURE(p) {
     const name = (p.HEATER || '').toLowerCase();
     if (!this.heaters[name]) throw new GcodeError(`The value '${p.HEATER}' is not valid for HEATER`);

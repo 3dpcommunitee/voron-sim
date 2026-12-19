@@ -205,6 +205,7 @@ export class PrinterModel {
       for (const [name, geo] of Object.entries(sb)) {
         const mesh = new THREE.Mesh(geo, name.startsWith('p:') ? (M.sb[name.slice(2)] || this.thMain) : (mats[name] || M.black));
         if (name.startsWith('p:')) mesh.userData.piece = name.slice(2);
+        mesh.userData.part = name;
         th.add(mesh);
       }
       this.sbSet = sb; this.sbGroup = th;
@@ -553,6 +554,7 @@ export class PrinterModel {
       }
     }
     if (this.chainX) { this.chainX(x - 4); this.chainY(y + 54); }
+    if (this.addons) this.addons.update(x, y, z);
     for (const b of this.zBelts) {
       const top = this.gantry.position.z + (b.topOffset || 0);
       b.mesh.scale.z = Math.max(1, top - b.bottom);
