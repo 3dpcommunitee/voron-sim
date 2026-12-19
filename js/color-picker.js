@@ -56,6 +56,8 @@ export function addRecent(hex) {
 const CSS = `
 .cp { position: fixed; z-index: 50; width: 300px; background: #232427; border: 1px solid #444; border-radius: 8px; padding: 10px; box-shadow: 0 8px 30px rgba(0,0,0,.6); color: #e8e8e8; font: 13px/1.3 Roboto, "Segoe UI", system-ui, sans-serif; user-select: none; }
 .cp[hidden] { display: none; }
+/* Windows high contrast (forced colors): keep the real colors in the color areas and swatches */
+.cp-sv, .cp-hue, .cp-dot, .cp-knob, .cp-sw, .cp-sw i, .cp-grid button { forced-color-adjust: none; }
 .cp-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .cp-head b { flex: 1; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cp-sv { position: relative; height: 170px; border-radius: 4px; cursor: crosshair; touch-action: none; outline: none; }
